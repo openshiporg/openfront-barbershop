@@ -130,11 +130,13 @@ export function StorefrontNav({ settings, openState }: { settings: PublicStorefr
         ) : null}
       </header>
 
-      {/* Desktop: the side tab from the flash sheet, always one click from booking. */}
-      <Link href="/book" className="sf-side-tab" aria-label="Book now">
-        <span>Book now</span>
-        <ArrowRight aria-hidden="true" />
-      </Link>
+      {/* Desktop: the side tab from the flash sheet, one click from booking (not shown on the booking page itself). */}
+      {isActive(pathname, '/book') ? null : (
+        <Link href="/book" className="sf-side-tab" aria-label="Book now">
+          <span>Book now</span>
+          <ArrowRight aria-hidden="true" />
+        </Link>
+      )}
 
       {/* Phone: bottom tab bar. */}
       <nav className="sf-tabbar" aria-label="Quick navigation">

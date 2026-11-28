@@ -28,7 +28,7 @@ export default async function ShopProductPage({ params }: { params: Promise<{ id
     <div className="grid gap-4">
       {options.online && (product.price ?? 0) > 0 ? <ProductBuy productId={product.id} price={formatMoney(product.price)} /> : null}
       <div className="sf-actions">
-      {telephone && settings.phone ? <a href={`tel:${telephone}`} className="sf-btn is-primary">Call to ask</a> : null}
+      {telephone && settings.phone ? <a href={`tel:${telephone}`} className={options.online && (product.price ?? 0) > 0 ? 'sf-btn' : 'sf-btn is-primary'}>Call to ask</a> : null}
       <Link href="/book" className="sf-btn">Book a time</Link>
       </div>
     </div>
