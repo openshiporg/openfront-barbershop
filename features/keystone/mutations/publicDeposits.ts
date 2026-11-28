@@ -88,6 +88,26 @@ export async function confirmDepositCheckout(_root: unknown, args: Args, context
 }
 
 /**
+ * Before a visit is cancelled: a deposit the guest already paid on Stripe is recorded first, so the cancel applies the
+ * shop's deposit rule to it and staff can refund it. Never blocks the cancel.
+ */
+export async function recordPaidDepositBeforeCancel(prisma: PrismaClient, appointmentId: string, caller: { shopId: string } | { accessToken: string; sessionItemId: string | null }) {
+  try {
+    const appointment = await prisma.appointment.findUnique({
+      where: { id: appointmentId },
+      select: { id: true, shopId: true, status: true, paymentStatus: true, depositAmount: true, serviceTitleSnapshot: true, publicAccessTokenHash: true, accountId: true, customer: { select: { email: true } } },
+    });
+    if (!appointment || appointment.paymentStatus !== 'deposit_due') return;
+    // Only the shop's staff or the visit's own guest reach Stripe; the cancel itself reports any refusal.
+    if ('shopId' in caller) { if (caller.shopId !== appointment.shopId) return; }
+    else assertAppointmentAccess({ token: caller.accessToken, storedHash: appointment.publicAccessTokenHash, accountId: appointment.accountId, sessionItemId: caller.sessionItemId });
+    await recordPaidDeposit(prisma, appointment);
+  } catch (error) {
+    if (error instanceof Error && /Stripe|amount paid/i.test(error.message)) console.error('Deposit check before cancel failed:', error.message);
+  }
+}
+
+/**
  * Reads every pending deposit Checkout of the visit back from Stripe and records the first one paid. Expired ones are
  * closed. Returns whether a deposit is now recorded.
  */

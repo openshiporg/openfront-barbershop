@@ -1,5 +1,6 @@
 import { createHash, randomUUID } from 'node:crypto';
-import { closeOpenDepositSessions, expireAtStripe } from '../utils/expireStalePaymentSessions';
+import { closeOpenDepositSessions, expireClosedCheckouts } from '../utils/expireStalePaymentSessions';
+import { recordPaidDepositBeforeCancel } from './publicDeposits';
 import type { Prisma, PrismaClient } from '@prisma/client';
 
 import { shopMinute } from '../../shared/shop-time';
@@ -97,6 +98,7 @@ export default async function managePublicAppointment(_root: unknown, args: Args
   if (requestedStart && Number.isNaN(requestedStart.getTime())) return fail('Choose a new appointment time.');
   const eventKey = `public-appointment-change:${appointmentId}:${digest(key)}`;
   try {
+    if (action === 'cancel') await recordPaidDepositBeforeCancel(context.prisma, appointmentId, { accessToken, sessionItemId });
     let staleCheckouts: string[] = [];
     const data = await runSerializableBookingTransaction(context.prisma, async (rawTransaction) => {
       const transaction = rawTransaction as Prisma.TransactionClient;
@@ -141,7 +143,7 @@ export default async function managePublicAppointment(_root: unknown, args: Args
       await recordCommandReceipt(transaction as never, buildCommandReceipt({ eventKey: `${eventKey}:receipt`, eventType: action === 'cancel' ? 'appointment.customer_cancelled' : 'appointment.customer_rescheduled', aggregateType: 'appointment', aggregateId: appointment.id, shopId: appointment.shopId, occurredAt, data: { appointmentId, action, previousStartsAt: appointment.startsAt.toISOString(), nextStartsAt: nextStartsAt?.toISOString() || null, feeAmount: consequence.feeAmount, depositConsequence: consequence.depositConsequence, policy: snapshot.bookingPolicySnapshot, authority: nextAuthority } }));
       return { appointmentId, action, startsAt: nextStartsAt?.toISOString() || appointment.startsAt.toISOString(), feeAmount: consequence.feeAmount, depositConsequence: consequence.depositConsequence, replayed: false };
     });
-    await Promise.all(staleCheckouts.map((id) => expireAtStripe(id)));
+    await expireClosedCheckouts(context.prisma, staleCheckouts);
     return { success: true, error: null, data };
   } catch (error) { return fail(error instanceof Error && !error.message.includes('Invalid `') ? error.message : 'Unable to change this appointment. Contact the shop.'); }
 }

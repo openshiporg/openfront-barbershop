@@ -40,6 +40,30 @@ export async function closeOpenDepositSessions(tx: Prisma.TransactionClient, app
   return online.map((row) => row.providerPaymentId).filter((id): id is string => Boolean(id));
 }
 
+/**
+ * After a cancel commits: close each checkout at Stripe, then read it back. One that was already paid (the guest
+ * paid and the shop page had not recorded it yet) is recorded as a captured deposit on the cancelled visit, so the
+ * board offers "Refund deposit". One Stripe could not confirm as closed goes back to pending for the next settle run.
+ */
+export async function expireClosedCheckouts(prisma: PrismaClient, checkoutIds: string[]) {
+  for (const checkoutId of checkoutIds) {
+    try {
+      await expireAtStripe(checkoutId);
+      const session = await prisma.paymentSession.findFirst({ where: { providerPaymentId: checkoutId, status: 'expired' }, include: { paymentProvider: { select: { code: true } } } });
+      if (!session?.paymentProvider) continue;
+      const remote = await getPaymentStatus({ provider: { code: session.paymentProvider.code }, paymentId: checkoutId }).catch(() => null) as { status?: string } | null;
+      if (remote?.status === 'expired') continue;
+      const reopened = await prisma.paymentSession.updateMany({ where: { id: session.id, status: 'expired' }, data: { status: 'pending', cancelledAt: null } });
+      if (!reopened.count || remote?.status !== 'captured') continue;
+      await runSerializableTransaction(prisma, (client) => reconcileSessionInTransaction(client as Prisma.TransactionClient, {
+        shopId: session.shopId, paymentSessionId: session.id, eventKey: `payment-reconciliation:auto:${session.id}:captured:v1`, actorId: null,
+      }));
+    } catch (error) {
+      console.error('Closing a cancelled visit\'s checkout failed:', error instanceof Error ? error.message : error);
+    }
+  }
+}
+
 /** Fire-and-forget from read paths (storefront, dashboard). Never blocks or fails the page. */
 export function triggerPaymentSweep(prisma: PrismaClient, shopId: string | null | undefined) {
   if (!shopId || process.env.NODE_ENV === 'test') return;

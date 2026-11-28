@@ -1,5 +1,6 @@
 import { createHash, randomUUID } from 'node:crypto';
-import { closeOpenDepositSessions, expireAtStripe } from '../utils/expireStalePaymentSessions';
+import { closeOpenDepositSessions, expireClosedCheckouts } from '../utils/expireStalePaymentSessions';
+import { recordPaidDepositBeforeCancel } from './publicDeposits';
 import type { Prisma, PrismaClient } from '@prisma/client';
 
 import { shopMinute } from '../../shared/shop-time';
@@ -304,6 +305,7 @@ export async function manageStaffAppointment(_root: unknown, args: ManageArgs, c
   catch (error) { return fail(safeError(error, 'Not authorized to change appointments for this shop.')); }
   const eventKey = `staff-appointment-change:${appointmentId}:${digest(`${shopId}:${key}`)}`;
   try {
+    if (action === 'cancel') await recordPaidDepositBeforeCancel(context.prisma, appointmentId, { shopId });
     let staleCheckouts: string[] = [];
     const data = await runSerializableBookingTransaction(context.prisma, async (rawTransaction) => {
       const transaction = rawTransaction as Prisma.TransactionClient;
@@ -360,7 +362,7 @@ export async function manageStaffAppointment(_root: unknown, args: ManageArgs, c
         feeAmount: consequence.feeAmount, depositConsequence: consequence.depositConsequence, replayed: false,
       };
     });
-    await Promise.all(staleCheckouts.map((id) => expireAtStripe(id)));
+    await expireClosedCheckouts(context.prisma, staleCheckouts);
     return { success: true, error: null, data };
   } catch (error) {
     return fail(safeError(error, 'Unable to change this appointment. Refresh the booking board before retrying.'));
