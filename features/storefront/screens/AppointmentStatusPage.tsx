@@ -75,8 +75,10 @@ export default async function AppointmentStatusPage({
       ? `Deposit refunded${appointment.depositAmount ? `: ${formatMoney(appointment.depositAmount)}` : ''}`
     : appointment?.paymentStatus === 'deposit_paid' && appointment.status === 'cancelled'
       ? `Deposit paid: ${formatMoney(appointment.depositAmount)}. The visit is cancelled; the shop will refund the deposit under its policy or contact you.`
+    : appointment?.paymentStatus === 'deposit_due' && appointment.status === 'cancelled'
+      ? 'No deposit was taken.'
     : appointment?.paymentStatus === 'deposit_due'
-      ? `Deposit due: ${formatMoney(appointment.depositAmount)}`
+      ? `Deposit due: ${formatMoney(appointment.depositAmount)}${appointment.status === 'requested' ? '. Pay it within 30 minutes of booking to keep this time.' : ''}`
       : appointment?.paymentStatus === 'deposit_paid'
         ? `Deposit paid: ${formatMoney(appointment.depositAmount)}`
         : 'Pay in the shop';
@@ -134,7 +136,7 @@ export default async function AppointmentStatusPage({
               <section className="sf-card-dark sf-on-dark content-start" aria-label="Appointment">
                 <div className="flex flex-wrap items-baseline justify-between gap-3">
                   <p className="sf-subtitle">{statusLabel(appointment.status)}</p>
-                  <span className="sf-tag">{appointment.paymentStatus === 'deposit_paid' && appointment.status === 'cancelled' ? 'Refund pending' : paymentLabel(appointment.paymentStatus)}</span>
+                  <span className="sf-tag">{appointment.paymentStatus === 'deposit_paid' && appointment.status === 'cancelled' ? 'Refund pending' : appointment.paymentStatus === 'deposit_due' && appointment.status === 'cancelled' ? 'Not paid' : paymentLabel(appointment.paymentStatus)}</span>
                 </div>
                 {isTerminal(appointment.status) ? (
                   <p className="sf-notice is-error">{appointment.status === 'cancelled' ? 'Visit cancelled' : 'Marked no-show'}</p>

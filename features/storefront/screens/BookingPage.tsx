@@ -349,7 +349,7 @@ export function BookingPage({ services, barbers, settings, bookingEligibility, a
         <h1 className="sf-display sf-h1">{createdAppointment.status === 'confirmed' ? 'You’re booked' : 'Chair held'}</h1>
         <p className="sf-lead mb-8 mt-3">{createdAppointment.status === 'confirmed'
           ? <><span className="sf-dot is-live" aria-hidden="true" />Confirmed. See you then.</>
-          : <><span className="sf-dot is-wait" aria-hidden="true" />{createdAppointment.paymentStatus === 'deposit_due' ? 'Pay the deposit to confirm it.' : 'Requested. The shop confirms it next.'}</>}</p>
+          : <><span className="sf-dot is-wait" aria-hidden="true" />{createdAppointment.paymentStatus === 'deposit_due' ? 'Pay the deposit within 30 minutes to keep this time.' : 'Requested. The shop confirms it next.'}</>}</p>
         <section className="sf-ticket" role="status" aria-label="Your booking">
           <div className="sf-ticket-head">
             <p className="sf-subtitle text-[2.25rem]">{createdAppointment.service?.name}</p>
