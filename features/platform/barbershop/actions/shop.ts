@@ -43,7 +43,7 @@ export async function getActiveShopChoicesAction() {
     if (membership.shop?.id && !byId.has(membership.shop.id)) byId.set(membership.shop.id, membership.shop);
   }
   const shops = [...byId.values()];
-  return { success: true as const, error: null, activeShop: user.activeShop || null, shops, total: user.shopMembershipsCount ?? shops.length };
+  return { success: true as const, error: null, activeShop: user.activeShop || (shops.length === 1 ? shops[0] : null), shops, total: user.shopMembershipsCount ?? shops.length };
 }
 
 export async function selectActiveShopAction(shopId: string) {
