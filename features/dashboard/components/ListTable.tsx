@@ -356,7 +356,15 @@ export function ListTable({
                       )}
                       style={{ userSelect: 'text' }}
                     >
-                      {renderCellContent(item, fieldKey, index === 0 || (hideIdOnPhone && index === 1))}
+                      {hideIdOnPhone && index === 1 && typeof item[fieldKey] === 'string' && item[fieldKey] ? (
+                        <>
+                          {/* The id link is hidden on a phone, so the name opens the record there. */}
+                          <Link href={`${basePath}/${list.path}/${encodeURIComponent(item.id)}`} className="font-medium text-blue-600 dark:text-blue-400 sm:hidden">
+                            {item[fieldKey]}
+                          </Link>
+                          <span className="max-sm:hidden">{renderCellContent(item, fieldKey, false)}</span>
+                        </>
+                      ) : renderCellContent(item, fieldKey, index === 0)}
                     </td>
                   ))}
                   <td className="whitespace-nowrap py-3 px-5 text-sm text-gray-600 dark:text-gray-400">
