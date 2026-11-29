@@ -103,7 +103,7 @@ function Pager({ paging, label, href }: { paging: Paging; label: string; href: (
   return <KitPager label={label} page={paging.page} pages={pages} prev={paging.page > 1 ? href(paging.page - 1) : null} next={paging.page < pages ? href(paging.page + 1) : null} />;
 }
 
-export function PosPageClient({ data, query }: { data: PosProjectionData; query: PosQuery }) {
+export function PosPageClient({ data, query, canAddProducts = false }: { data: PosProjectionData; query: PosQuery; canAddProducts?: boolean }) {
   const { appointments, requestedAppointment, requestedAppointmentId, timeZone } = data;
   // Visits from an earlier shop day are flagged and never preselected.
   const today = shopDateKey(new Date(), timeZone);
@@ -191,7 +191,7 @@ export function PosPageClient({ data, query }: { data: PosProjectionData; query:
           ]}
         />
         <div role="tabpanel" id={`counter-panel-${tab}`} aria-labelledby={`counter-tab-${tab}`}>
-          {tab === 'retail' && <RetailSale data={data} />}
+          {tab === 'retail' && <RetailSale data={data} canAddProducts={canAddProducts} />}
           {tab === 'returns' && <RetailReturns data={data} query={query} />}
           {tab === 'receipts' && <Receipts data={data} query={query} />}
         </div>
@@ -363,7 +363,7 @@ function TenderPanel({ appointment, closed, timeZone, onlineCard, taxRateBps = 0
   );
 }
 
-function RetailSale({ data }: { data: PosProjectionData }) {
+function RetailSale({ data, canAddProducts = false }: { data: PosProjectionData; canAddProducts?: boolean }) {
   const { products } = data;
   // Nothing is preselected: the counter opens clean, not on a stock error.
   const [productId, setProductId] = useState('');
@@ -432,7 +432,7 @@ function RetailSale({ data }: { data: PosProjectionData }) {
             <Pill variant="primary" disabled={pending || !product || !enough || !rateValid} onClick={submit}>{!product ? 'Choose a product' : retailTender === 'card' ? `Record ${formatMoney(total)} card` : `Take ${formatMoney(total)} cash`}</Pill>
           </div>
         </div>
-      ) : <Empty>No active products. <Link className="underline" href="/dashboard/platform/services/new-product">Add a product</Link></Empty>}
+      ) : <Empty>No active products.{canAddProducts ? <> <Link className="underline" href="/dashboard/platform/services/new-product">Add a product</Link></> : ' A manager adds them under Services.'}</Empty>}
       <div className="mt-3"><FeedbackMessage feedback={feedback} /></div>
     </div>
   );

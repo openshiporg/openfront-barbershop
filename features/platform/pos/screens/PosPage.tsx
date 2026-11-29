@@ -4,6 +4,8 @@ import { basePath } from '@/features/dashboard/lib/config';
 import { PageHeader, PillLink, Track } from '@/features/platform/lib/ui';
 import { getPosCheckoutData } from '../actions/checkout';
 import { PosPageClient } from './PosPageClient';
+import { getAuthenticatedUser } from '@/features/dashboard/actions/auth';
+import { canUsePlatformPage, type PageAccessUser } from '@/features/platform/lib/pageAccess';
 
 interface PageProps {
   searchParams?: Promise<{ [key: string]: string | string[] | undefined }>;
@@ -48,11 +50,13 @@ export default async function PosPage({ searchParams }: PageProps) {
     receiptId: param(resolved.receipt),
   };
   const response = await getPosCheckoutData(query);
+  const me = await getAuthenticatedUser();
+  const canAddProducts = canUsePlatformPage((me.success ? me.data?.authenticatedItem : null) as PageAccessUser, 'services');
 
   return (
     <PageContainer title="POS checkout" header={header(response.success ? response.data.metrics : undefined)} breadcrumbs={breadcrumbs}>
       {response.success ? (
-        <PosPageClient data={response.data} query={query} />
+        <PosPageClient data={response.data} query={query} canAddProducts={canAddProducts} />
       ) : (
         <div className="px-4 md:px-6">
           <Alert variant="destructive">

@@ -3,6 +3,8 @@ import { PageContainer } from '@/features/dashboard/components/PageContainer';
 import { basePath } from '@/features/dashboard/lib/config';
 import { Input } from '@/components/ui/input';
 import { DataTable, Empty, Notice, PageHeader, Pill, PillLink, Section, StatusCell, StatusTabs, Td, type Tone } from '@/features/platform/lib/ui';
+import { getAuthenticatedUser } from '@/features/dashboard/actions/auth';
+import { canUsePlatformPage, type PageAccessUser } from '@/features/platform/lib/pageAccess';
 import { getStockAction, type StockProduct } from '../actions/inventory';
 import { ReceiveDeliveryButton } from '../components/InventoryControls';
 
@@ -56,7 +58,10 @@ function ProductTable({ label, products, suppliers }: { label: string; products:
 export default async function InventoryPage({ searchParams }: { searchParams?: Promise<Record<string, string | string[] | undefined>> }) {
   const params = searchParams ? await searchParams : {};
   const data = await getStockAction({ status: typeof params.status === 'string' ? params.status : undefined, search: typeof params.q === 'string' ? params.q : undefined });
-  const actions = <div className="flex flex-wrap items-center gap-1.5"><PillLink href="/dashboard/platform/inventory/suppliers">Suppliers</PillLink><PillLink variant="primary" href="/dashboard/platform/services/new-product">New product</PillLink></div>;
+  const me = await getAuthenticatedUser();
+  // Adding a product lives under Services; a role that cannot open Services is not offered the button.
+  const canAddProducts = canUsePlatformPage((me.success ? me.data?.authenticatedItem : null) as PageAccessUser, 'services');
+  const actions = <div className="flex flex-wrap items-center gap-1.5"><PillLink href="/dashboard/platform/inventory/suppliers">Suppliers</PillLink>{canAddProducts ? <PillLink variant="primary" href="/dashboard/platform/services/new-product">New product</PillLink> : null}</div>;
   if (!data) return <PageContainer title="Inventory" header={<PageHeader title="Inventory" tone="alert" meta="Inventory couldn’t load" actions={actions} />} breadcrumbs={breadcrumbs}><div className="px-4 pb-8 md:px-6"><Notice tone="alert">Inventory couldn’t load.</Notice></div></PageContainer>;
   const href = (value: string) => `?${new URLSearchParams({ ...(value ? { status: value } : {}), ...(data.search ? { q: data.search } : {}) }).toString()}`;
   const value = data.products.filter((product) => product.status === 'active').reduce((sum, product) => sum + product.onHand * product.cost, 0);
