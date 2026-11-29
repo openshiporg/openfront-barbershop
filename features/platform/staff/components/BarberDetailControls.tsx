@@ -43,21 +43,21 @@ export function WeeklyHoursForm({ data }: { data: BarberPageData }) {
   const { submit, pending, error } = useFormAction((form) => saveWeeklyHoursAction(data.barber.id, form), () => setSaved(true));
   return (
     <form onSubmit={(event) => { setSaved(false); submit(event); }} className="space-y-3">
-      <div className="relative overflow-x-auto">
-        <table className="w-full min-w-[34rem] text-sm">
-          <thead><tr className="text-left text-xs text-muted-foreground"><th className="py-1.5 font-medium">Day</th><th className="font-medium">Works</th><th className="font-medium">Start</th><th className="font-medium">End</th><th className="font-medium">Break from</th><th className="font-medium">Break to</th></tr></thead>
-          <tbody>
+      <div className="relative sm:overflow-x-auto">
+        <table className="block w-full text-sm sm:table sm:min-w-[34rem]">
+          <thead className="hidden sm:table-header-group"><tr className="text-left text-xs text-muted-foreground"><th className="py-1.5 font-medium">Day</th><th className="font-medium">Works</th><th className="font-medium">Start</th><th className="font-medium">End</th><th className="font-medium">Break from</th><th className="font-medium">Break to</th></tr></thead>
+          <tbody className="block sm:table-row-group">
             {DAYS.map(([day, label]) => {
               const row = byDay.get(day);
               const on = working[day];
               return (
-                <tr key={day} className="border-t">
-                  <td className="py-2 font-medium"><StatusDot tone={on ? 'live' : 'off'} />{label}</td>
-                  <td><input type="checkbox" name={`${day}-working`} aria-label={`Works ${label}`} checked={on} onChange={(event) => setWorking({ ...working, [day]: event.target.checked })} className="size-4" /></td>
+                <tr key={day} className="grid grid-cols-2 gap-x-3 gap-y-2 border-t py-2 sm:table-row sm:py-0">
+                  <td className="flex items-center font-medium sm:table-cell sm:py-2"><StatusDot tone={on ? 'live' : 'off'} />{label}</td>
+                  <td className="flex justify-end sm:table-cell"><label className="inline-flex min-h-11 min-w-11 items-center justify-end gap-2 sm:min-h-0 sm:min-w-0 sm:justify-start"><span className="text-xs text-muted-foreground sm:hidden">Works</span><input type="checkbox" name={`${day}-working`} aria-label={`Works ${label}`} checked={on} onChange={(event) => setWorking({ ...working, [day]: event.target.checked })} className="size-5 !min-h-0 !min-w-0 sm:size-4" /></label></td>
                   {(['start', 'end', 'breakStart', 'breakEnd'] as const).map((part) => {
                     const value = part === 'start' ? row?.startMinute : part === 'end' ? row?.endMinute : part === 'breakStart' ? row?.breakStartMinute : row?.breakEndMinute;
                     const fallback = part === 'start' ? '09:00' : part === 'end' ? '18:00' : '';
-                    return <td key={part} className="pr-2"><Input type="time" step={900} name={`${day}-${part}`} aria-label={`${label} ${part}`} defaultValue={row?.isWorking ? hhmm(value) : fallback} disabled={!on} className="h-9 w-28 rounded-[6px] font-mono" /></td>;
+                    return <td key={part} className={on ? 'block sm:table-cell sm:pr-2' : 'hidden sm:table-cell sm:pr-2'}><span className="mb-1 block text-xs text-muted-foreground sm:hidden">{part === 'start' ? 'Start' : part === 'end' ? 'End' : part === 'breakStart' ? 'Break from' : 'Break to'}</span><Input type="time" step={900} name={`${day}-${part}`} aria-label={`${label} ${part}`} defaultValue={row?.isWorking ? hhmm(value) : fallback} disabled={!on} className="h-9 w-full rounded-[6px] font-mono sm:w-28" /></td>;
                   })}
                 </tr>
               );

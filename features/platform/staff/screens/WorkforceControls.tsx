@@ -118,7 +118,7 @@ export function WorkforceControls({ barberId, chairId, chairLabel, bare = false,
 
   return <div className={bare ? 'space-y-5' : 'mt-4 space-y-5 border-t pt-4'}>
     <div className="space-y-3">
-      {choices.length ? <Segmented label="What to add" value={kind} options={choices} onChange={(value) => { setKind(value); setMessage(null); }} disabled={busy} className="w-full [&>*]:flex-1" /> : null}
+      {choices.length ? <Segmented label="What to add" value={kind} options={choices} onChange={(value) => { setKind(value); setMessage(null); }} disabled={busy} className="grid w-full grid-cols-2 sm:inline-flex [&>*]:flex-1 [&>*]:border-l-0 sm:[&>*+*]:border-l" /> : null}
       <div className="grid gap-3 sm:grid-cols-2">
         <div>
           <Label htmlFor={`${id}-start`} className="text-xs text-muted-foreground">Starts ({zone})</Label>

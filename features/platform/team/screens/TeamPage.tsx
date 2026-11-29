@@ -40,7 +40,7 @@ export default async function TeamPage({ searchParams }: { searchParams?: Promis
           <DataTable label="Team members" className="relative" head={[
             { label: 'Member' },
             { label: 'Role' },
-            { label: 'Access' },
+            { label: 'Access', className: 'hidden sm:table-cell' },
             { label: 'Barber profile', className: 'hidden md:table-cell' },
             { label: 'Since', className: 'hidden md:table-cell' },
             { label: <span className="sr-only">Actions</span>, className: 'w-12' },
