@@ -115,5 +115,8 @@ export type PublicStorefrontSettings = {
 
 export function phoneHref(phone?: string | null) {
   const digits = phone?.replace(/\D/g, '') || '';
-  return digits.length >= 7 ? `+${digits}` : null;
+  if (digits.length < 7) return null;
+  // A ten-digit number is a US/Canada number written without its country code.
+  if (digits.length === 10) return `+1${digits}`;
+  return phone?.trim().startsWith('+') || digits.length > 10 ? `+${digits}` : digits;
 }
