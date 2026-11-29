@@ -19,7 +19,8 @@ export async function CreatePage({ params }: CreatePageParams) {
 
   const list = await getListByPath(listKey)
 
-  if (!list) {
+  // A list this role cannot add to has no create page, the same as the hidden create button.
+  if (!list || list.hideCreate) {
     notFound()
   }
 

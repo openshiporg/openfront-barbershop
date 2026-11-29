@@ -105,13 +105,17 @@ type Gate = (args: { session?: unknown }) => unknown;
 const narrowed = (config: any) => {
   const operation = config.access?.operation ?? {};
   const ui = config.ui ?? {};
-  const allowed = (gate: Gate | undefined, args: { session?: unknown }) => typeof gate !== 'function' || Boolean(gate(args));
+  // Many gates are async (they read the caller's shop membership), so the answer is awaited: a Promise is always truthy.
+  const allowed = async (gate: Gate | undefined, args: { session?: unknown }) => {
+    if (typeof gate !== 'function') return true;
+    try { return Boolean(await gate(args)); } catch { return false; }
+  };
   return {
     ...config,
     ui: {
       ...ui,
-      isHidden: ui.isHidden ?? ((args: { session?: unknown }) => !allowed(operation.query, args)),
-      hideCreate: ui.hideCreate ?? ((args: { session?: unknown }) => !allowed(operation.create, args)),
+      isHidden: ui.isHidden ?? (async (args: { session?: unknown }) => !(await allowed(operation.query, args))),
+      hideCreate: ui.hideCreate ?? (async (args: { session?: unknown }) => !(await allowed(operation.create, args))),
     },
   };
 };
