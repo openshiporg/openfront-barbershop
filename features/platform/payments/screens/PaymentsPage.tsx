@@ -57,6 +57,8 @@ export default async function PaymentsPage() {
     />
   );
   if (!data) return <PageContainer title="Payments" header={header} breadcrumbs={breadcrumbs}><div className="px-4 pb-24 md:px-6"><Notice tone="alert">Payments couldn’t load. Your role may not include payments.</Notice></div></PageContainer>;
+  // A check that found the payment unchanged says nothing to the owner; only the ones that moved a payment are listed.
+  const checks = data.reconciliations.filter((check) => check.changed || check.localStatusBefore !== check.localStatusAfter);
 
   const stripeProvider = data.providers.find((provider) => provider.code === 'pp_stripe');
   const settled = data.receipts.filter((receipt) => ['paid', 'partially_refunded', 'refunded'].includes(receipt.status));
@@ -181,9 +183,9 @@ export default async function PaymentsPage() {
           )}
         </Section>
 
-        {data.reconciliations.length > 0 ? (
-          <Section id="payments-checks" title="Processor checks" count={data.reconciliations.length}>
-            <ul>{data.reconciliations.map((check) => <li key={check.id} className="flex justify-between gap-3 border-b py-2.5 text-sm last:border-b-0"><span>{check.changed ? <StatusDot tone="wait" /> : null}{formatShopDateTime(check.observedAt, data.timezone)} <span className="text-xs text-muted-foreground">· {label(check.localStatusBefore)} → {label(check.localStatusAfter)} (processor {label(check.remoteStatus)})</span></span><span className="tabular-nums">{money(check.amount)}</span></li>)}</ul>
+        {checks.length > 0 ? (
+          <Section id="payments-checks" title="Processor checks" count={checks.length}>
+            <ul>{checks.map((check) => <li key={check.id} className="flex justify-between gap-3 border-b py-2.5 text-sm last:border-b-0"><span>{check.changed ? <StatusDot tone="wait" /> : null}{formatShopDateTime(check.observedAt, data.timezone)} <span className="text-xs text-muted-foreground">· {label(check.localStatusBefore)} → {label(check.localStatusAfter)} (processor {label(check.remoteStatus)})</span></span><span className="tabular-nums">{money(check.amount)}</span></li>)}</ul>
           </Section>
         ) : null}
       </div>
