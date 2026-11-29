@@ -49,6 +49,8 @@ export const Shop = list({
     },
   },
   ui: {
+    // Opening a shop is setup work: offered to owners and managers, not to the rest of the staff.
+    hideCreate: (args) => !permissions.canManageOnboardingInShop(args as never),
     listView: { initialColumns: ['name', 'slug', 'status', 'phone', 'timezone'] },
   },
   fields: {

@@ -85,7 +85,7 @@ export const BookingPolicy = list({
     },
     filter: { query: rules.canAccessShopRecords, update: rules.canAccessShopRecords },
   },
-  ui: { listView: { initialColumns: ['name', 'version', 'publicServiceEligibility', 'jurisdictionCode', 'status', 'effectiveFrom', 'effectiveUntil'] } },
+  ui: { hideCreate: (args) => !(permissions.canManageAppointments(args as never) || permissions.canManageOnboardingInShop(args as never)), listView: { initialColumns: ['name', 'version', 'publicServiceEligibility', 'jurisdictionCode', 'status', 'effectiveFrom', 'effectiveUntil'] } },
   fields: {
     shop: relationship({ ref: 'Shop.bookingPolicies', db: { foreignKey: true, extendPrismaSchema: (schema) => schema.replaceAll('?', '') }, access: { update: () => false } }),
     name: text({ validation: { isRequired: true }, access: { update: () => false } }),

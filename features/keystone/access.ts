@@ -149,6 +149,8 @@ export const permissions = {
   canAccessDashboard,
   canManageShops: ({ session }: AccessArgs) => managedShopIds(session).length > 0,
   canManageOnboarding: ({ session }: AccessArgs) => session?.data.role?.canManageOnboarding ?? false,
+  /** Setup rights as the selected shop sees them: owners and managers. Used to decide what the dashboard offers. */
+  canManageOnboardingInShop: shopPermission('canManageOnboarding'),
   canManagePeople: ({ session }: AccessArgs) => session?.data.role?.canManagePeople ?? false,
   canManageRoles: ({ session }: AccessArgs) => session?.data.role?.canManageRoles ?? false,
   canReadServices: shopPermission('canManageServices'),
