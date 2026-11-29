@@ -116,7 +116,7 @@ export function Restricted({ children }: { children: ReactNode }) {
 }
 
 /** Native select styled to match the shadcn Input. */
-export const selectClass = 'h-9 w-full min-w-0 rounded-[6px] border bg-background px-3 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50';
+export const selectClass = 'h-11 w-full sm:h-9 min-w-0 rounded-[6px] border bg-background px-3 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50';
 
 export function Tag({ children, tone }: { children: ReactNode; tone?: Tone }) {
   return <span className="inline-flex h-5 items-center rounded-[4px] border bg-muted/40 px-1.5 text-xs font-medium capitalize text-foreground">{tone ? <StatusDot tone={tone} className="mr-1.5 size-1.5 align-[0.15em]" /> : null}{children}</span>;
