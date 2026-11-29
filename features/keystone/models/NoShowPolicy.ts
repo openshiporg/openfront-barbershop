@@ -13,10 +13,10 @@ export const NoShowPolicy = list({
     update: (args) => validateShopRelationships(args, []),
   } },
   access: {
-    operation: { query: permissions.canReadAppointments, create: permissions.canManageAppointments, update: permissions.canManageAppointments, delete: permissions.canManageAppointments },
+    operation: { query: permissions.canReadAppointments, create: permissions.canManageOnboardingInShop, update: permissions.canManageOnboardingInShop, delete: permissions.canManageOnboardingInShop },
     filter: { query: rules.canAccessShopRecords, update: rules.canAccessShopRecords, delete: rules.canAccessShopRecords },
   },
-  ui: { listView: { initialColumns: ['name', 'status', 'feeAmount', 'graceMinutes'] } },
+  ui: { hideCreate: (args) => !permissions.canManageOnboardingInShop(args as never), listView: { initialColumns: ['name', 'status', 'feeAmount', 'graceMinutes'] } },
   fields: {
     shop: relationship({ ref: 'Shop.noShowPolicies', db: { foreignKey: true, extendPrismaSchema: (schema) => schema.replaceAll('?', '') }, access: { update: () => false } }),
     name: text({ validation: { isRequired: true } }),

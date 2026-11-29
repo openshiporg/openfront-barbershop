@@ -2,6 +2,8 @@ import { PageContainer } from '@/features/dashboard/components/PageContainer';
 import { basePath } from '@/features/dashboard/lib/config';
 import { formatShopDateTime } from '@/features/shared/shop-time';
 import { DataTable, Empty, Notice, PageHeader, Section, StatusCell, Td, type Tone } from '@/features/platform/lib/ui';
+import { getAuthenticatedUser } from '@/features/dashboard/actions/auth';
+import { canSeeOnboarding, type PageAccessUser } from '@/features/platform/lib/pageAccess';
 import { getPoliciesAction, type BookingPolicyRow } from '../actions/policies';
 import { NewNoShowPolicyButton, NoShowPolicyActions, PublishPolicyButton, RetirePolicy } from '../components/PolicyControls';
 
@@ -29,6 +31,9 @@ function inForce(policy: BookingPolicyRow, now: number) {
 
 export default async function PoliciesPage() {
   const data = await getPoliciesAction();
+  const me = await getAuthenticatedUser();
+  // Owners and managers set the shop's terms; everyone else on this page reads them.
+  const canEdit = canSeeOnboarding((me.success ? me.data?.authenticatedItem : null) as PageAccessUser);
   const now = data?.now ?? 0;
   const current = data?.booking.find((policy) => inForce(policy, now));
   const header = <PageHeader title="Policies" tone={data ? (current ? 'live' : 'alert') : 'alert'} meta={data ? (current ? `Booking policy ${current.version} in force · ${effectiveLabel(current.effectiveFrom, data.timezone) === 'Since setup' ? 'since setup' : `from ${effectiveLabel(current.effectiveFrom, data.timezone)}`}` : 'No booking policy in force: online booking is closed') : undefined} />;
@@ -37,7 +42,7 @@ export default async function PoliciesPage() {
   return (
     <PageContainer title="Policies" header={header} breadcrumbs={breadcrumbs}>
       <div className="flex min-w-0 flex-col gap-8 px-4 pb-24 md:px-6">
-        <Section id="booking-policy" title="Booking policy" tone={current ? 'live' : 'alert'} actions={<PublishPolicyButton current={current} jurisdictionCode={data.jurisdictionCode} />}>
+        <Section id="booking-policy" title="Booking policy" tone={current ? 'live' : 'alert'} actions={canEdit ? <PublishPolicyButton current={current} jurisdictionCode={data.jurisdictionCode} /> : undefined}>
           {current ? (
             <dl className="grid gap-x-8 gap-y-2 text-sm sm:grid-cols-2">
               <div className="flex justify-between gap-3 border-b py-1.5"><dt className="text-muted-foreground">Free cancellation</dt><dd className="font-mono">{hours(current.cancellationWindowMinutes)} before</dd></div>
@@ -52,7 +57,7 @@ export default async function PoliciesPage() {
           ) : <Empty>No policy in force.</Empty>}
         </Section>
 
-        <Section id="noshow-policies" title="No-show policies" count={data.noShow.length} actions={<NewNoShowPolicyButton />}>
+        <Section id="noshow-policies" title="No-show policies" count={data.noShow.length} actions={canEdit ? <NewNoShowPolicyButton /> : undefined}>
           {!data.noShow.length ? <Empty>No no-show policy. No-shows are recorded without a fee.</Empty> : (
             <DataTable label="No-show policies" className="relative" head={[
               { label: 'Policy' },
@@ -71,7 +76,7 @@ export default async function PoliciesPage() {
                   <Td className="hidden align-middle md:table-cell">{policy.appliesToMemberships ? 'Charged' : 'Exempt'}</Td>
                   <Td className="hidden align-middle text-right tabular-nums md:table-cell">{policy.eventsCount}</Td>
                   <Td className="hidden align-middle sm:table-cell"><StatusCell tone={policy.status === 'active' ? 'live' : policy.status === 'paused' ? 'wait' : 'off'}>{policy.status === 'active' ? 'In use' : policy.status === 'paused' ? 'Paused' : 'Archived'}</StatusCell></Td>
-                  <Td className="align-middle text-right"><NoShowPolicyActions policy={policy} /></Td>
+                  <Td className="align-middle text-right">{canEdit ? <NoShowPolicyActions policy={policy} /> : null}</Td>
                 </tr>
               ))}
             </DataTable>
@@ -95,7 +100,7 @@ export default async function PoliciesPage() {
                     <Td className="hidden align-middle sm:table-cell">{policy.name}</Td>
                     <Td className="align-middle text-xs tabular-nums text-muted-foreground"><span className="block text-sm text-foreground">{effectiveLabel(policy.effectiveFrom, data.timezone)}</span>{policy.effectiveUntil ? <span className="block">until {formatShopDateTime(policy.effectiveUntil, data.timezone)}</span> : null}</Td>
                     <Td className="align-middle"><StatusCell tone={policyTone(policy)}>{state}</StatusCell></Td>
-                    <Td className="align-middle text-right">{!inForce(policy, now) ? <RetirePolicy policy={policy} /> : null}</Td>
+                    <Td className="align-middle text-right">{canEdit && !inForce(policy, now) ? <RetirePolicy policy={policy} /> : null}</Td>
                   </tr>
                 );
               })}

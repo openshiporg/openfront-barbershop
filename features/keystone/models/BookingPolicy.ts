@@ -79,13 +79,14 @@ export const BookingPolicy = list({
   access: {
     operation: {
       query: permissions.canReadAppointments,
-      create: (args) => permissions.canManageAppointments(args) || permissions.canManageOnboarding(args),
-      update: permissions.canManageAppointments,
+      // The shop's cancellation and fee terms are set by its owner and managers, not by front desk or barbers.
+      create: permissions.canManageOnboardingInShop,
+      update: permissions.canManageOnboardingInShop,
       delete: () => false,
     },
     filter: { query: rules.canAccessShopRecords, update: rules.canAccessShopRecords },
   },
-  ui: { hideCreate: (args) => !(permissions.canManageAppointments(args as never) || permissions.canManageOnboardingInShop(args as never)), listView: { initialColumns: ['name', 'version', 'publicServiceEligibility', 'jurisdictionCode', 'status', 'effectiveFrom', 'effectiveUntil'] } },
+  ui: { hideCreate: (args) => !permissions.canManageOnboardingInShop(args as never), listView: { initialColumns: ['name', 'version', 'publicServiceEligibility', 'jurisdictionCode', 'status', 'effectiveFrom', 'effectiveUntil'] } },
   fields: {
     shop: relationship({ ref: 'Shop.bookingPolicies', db: { foreignKey: true, extendPrismaSchema: (schema) => schema.replaceAll('?', '') }, access: { update: () => false } }),
     name: text({ validation: { isRequired: true }, access: { update: () => false } }),
