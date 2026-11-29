@@ -50,11 +50,12 @@ export default async function TeamPage({ searchParams }: { searchParams?: Promis
               return (
                 <tr key={member.id} className="hover:bg-muted/30">
                   <Td className="min-w-0 align-middle">
-                    <span className="block truncate font-medium">{member.user?.name || 'Unnamed account'}{self ? <span className="ml-2 text-xs font-normal text-muted-foreground">You</span> : null}</span>
-                    <span className="block max-w-[14rem] truncate text-xs text-muted-foreground sm:max-w-none">{member.user?.email || 'No email'}</span>
+                    <span className="block max-w-[9rem] truncate font-medium sm:max-w-none">{member.user?.name || 'Unnamed account'}{self ? <span className="ml-2 text-xs font-normal text-muted-foreground">You</span> : null}</span>
+                    <span className="block max-w-[9rem] truncate text-xs text-muted-foreground sm:max-w-none">{member.user?.email || 'No email'}</span>
+                    {member.status !== 'active' ? <span className="mt-0.5 block text-xs sm:hidden"><StatusCell tone={tone(member.status)}>{STATUS[member.status] || member.status}</StatusCell></span> : null}
                   </Td>
                   <Td className="align-middle"><MemberRole member={member} /></Td>
-                  <Td className="align-middle"><StatusCell tone={tone(member.status)}>{STATUS[member.status] || member.status}</StatusCell></Td>
+                  <Td className="hidden align-middle sm:table-cell"><StatusCell tone={tone(member.status)}>{STATUS[member.status] || member.status}</StatusCell></Td>
                   <Td className="hidden align-middle md:table-cell">{member.user?.barberProfile ? <Link className="underline-offset-4 hover:underline" href={`/dashboard/platform/staff/${member.user.barberProfile.id}`}>{member.user.barberProfile.displayName}</Link> : <span className="text-muted-foreground">—</span>}</Td>
                   <Td className="hidden whitespace-nowrap align-middle tabular-nums text-muted-foreground md:table-cell">{since(member.createdAt)}</Td>
                   <Td className="align-middle text-right"><MemberMenu member={member} self={self} /></Td>

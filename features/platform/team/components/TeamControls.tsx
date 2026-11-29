@@ -12,7 +12,7 @@ import { ROLE_LABELS } from '../lib/roles';
 
 function RoleSelect({ id, name, defaultValue, onChange, disabled, label }: { id: string; name?: string; defaultValue: string; onChange?: (value: string) => void; disabled?: boolean; label?: string }) {
   return (
-    <select id={id} name={name} aria-label={label} defaultValue={defaultValue} disabled={disabled} onChange={(event) => onChange?.(event.target.value)} className={`${selectClass} !w-36 min-w-36`}>
+    <select id={id} name={name} aria-label={label} defaultValue={defaultValue} disabled={disabled} onChange={(event) => onChange?.(event.target.value)} className={`${selectClass} !w-32 min-w-32 sm:!w-36`}>
       {Object.entries(ROLE_LABELS).map(([value, text]) => <option key={value} value={value}>{text}</option>)}
     </select>
   );
