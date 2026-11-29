@@ -220,6 +220,8 @@ export function ListTable({
 
   // Convert Set to Array for rendering
   const selectedFieldsArray = Array.from(selectedFields);
+  // On a phone the record id gives way to the name; the row still opens from the name and from View.
+  const hideIdOnPhone = selectedFieldsArray[0] === 'id' && selectedFieldsArray.length > 1;
 
   return (
     <div className="relative">
@@ -268,6 +270,7 @@ export function ListTable({
                       key={fieldKey}
                       className={cn(
                         "whitespace-nowrap px-5 bg-background text-left",
+                        hideIdOnPhone && fieldKey === 'id' && "max-sm:hidden",
                         fieldKey === sortField
                           ? "text-gray-900 dark:text-gray-50"
                           : "text-gray-700 dark:text-gray-300",
@@ -348,11 +351,12 @@ export function ListTable({
                       key={`${item.id}-${fieldKey}`}
                       className={cn(
                         "whitespace-nowrap py-3 px-5",
+                        hideIdOnPhone && fieldKey === 'id' && "max-sm:hidden",
                         "text-gray-600 dark:text-gray-400 text-sm select-text"
                       )}
                       style={{ userSelect: 'text' }}
                     >
-                      {renderCellContent(item, fieldKey, index === 0)}
+                      {renderCellContent(item, fieldKey, index === 0 || (hideIdOnPhone && index === 1))}
                     </td>
                   ))}
                   <td className="whitespace-nowrap py-3 px-5 text-sm text-gray-600 dark:text-gray-400">
