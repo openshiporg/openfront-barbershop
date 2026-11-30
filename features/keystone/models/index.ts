@@ -116,6 +116,7 @@ const narrowed = (config: any) => {
       ...ui,
       isHidden: ui.isHidden ?? (async (args: { session?: unknown }) => !(await allowed(operation.query, args))),
       hideCreate: ui.hideCreate ?? (async (args: { session?: unknown }) => !(await allowed(operation.create, args))),
+      hideDelete: ui.hideDelete ?? (async (args: { session?: unknown }) => !(await allowed(operation.delete, args))),
     },
   };
 };
