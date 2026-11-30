@@ -6,10 +6,10 @@ import { platformRequest } from '@/features/platform/lib/platformRequest';
 
 export type ProviderRow = { id: string; name: string; code: string; isInstalled: boolean; paymentSessionsCount: number };
 export type SessionRow = { id: string; status: string; amount: number; currencyCode: string; createdAt: string; paymentProvider: { name: string | null } | null; appointment: { id: string; serviceTitleSnapshot: string | null } | null };
-export type ReceiptRow = { id: string; status: string; paymentMethod: string; total: number | null; tipAmount: number | null; completedAt: string | null; notes?: string | null; paymentSession: { refundedAmount: number | null; metadata?: Record<string, unknown> | null } | null; cashRefund: { amount: number | null } | null; customer: { firstName: string; lastName: string | null } | null };
+export type ReceiptRow = { id: string; status: string; paymentMethod: string; total: number | null; tipAmount: number | null; completedAt: string | null; notes?: string | null; paymentSession: { refundedAmount: number | null; metadata?: Record<string, unknown> | null } | null; cashRefund: { amount: number | null } | null; customer: { firstName: string; lastName: string | null; status?: string | null } | null };
 export type ReconciliationRow = { id: string; localStatusBefore: string; remoteStatus: string; localStatusAfter: string; changed: boolean; amount: number; observedAt: string };
 export type GiftCardRow = { id: string; code: string; status: string; initialValue: number; balance: number; purchaserName: string | null; recipientName: string | null; activatedAt: string | null; createdAt: string; paymentSession: { id: string; status: string } | null };
-export type PaymentsData = { shopName: string; timezone: string; providers: ProviderRow[]; sessions: SessionRow[]; receipts: ReceiptRow[]; reconciliations: ReconciliationRow[]; giftCards: GiftCardRow[]; stripeKeyConfigured: boolean };
+export type PaymentsData = { recentReceipts: ReceiptRow[]; shopName: string; timezone: string; providers: ProviderRow[]; sessions: SessionRow[]; receipts: ReceiptRow[]; reconciliations: ReconciliationRow[]; giftCards: GiftCardRow[]; stripeKeyConfigured: boolean };
 
 export async function getPaymentsAction(): Promise<PaymentsData | null> {
   const shop = await activeShop();
@@ -17,18 +17,25 @@ export async function getPaymentsAction(): Promise<PaymentsData | null> {
   // Unpaid card pages past their lifetime close on their own before the list is read.
   await platformRequest('mutation { expireStalePaymentSessions { success } }').catch(() => null);
   const since = new Date(Date.now() - 30 * 86400_000).toISOString();
-  const result = await platformRequest<{ shop: { timezone: string | null } | null; paymentProviders: ProviderRow[]; paymentSessions: SessionRow[]; checkoutTransactions: ReceiptRow[]; paymentReconciliations: ReconciliationRow[]; giftCards: GiftCardRow[] }>(`
+  const result = await platformRequest<{ shop: { timezone: string | null } | null; paymentProviders: ProviderRow[]; paymentSessions: SessionRow[]; checkoutTransactions: ReceiptRow[]; paymentReconciliations: ReconciliationRow[]; giftCards: GiftCardRow[]; archived: Array<{ email: string | null }> }>(`
     query Payments($shop: ID!, $since: DateTime!) {
       shop(where: { id: $shop }) { timezone }
       paymentProviders(where: { shop: { id: { equals: $shop } } }, orderBy: [{ name: asc }]) { id name code isInstalled paymentSessionsCount }
       paymentSessions(where: { shop: { id: { equals: $shop } }, status: { in: [pending, authorized] } }, orderBy: [{ createdAt: desc }], take: 50) { id status amount currencyCode createdAt paymentProvider { name } appointment { id serviceTitleSnapshot } }
-      checkoutTransactions(where: { shop: { id: { equals: $shop } }, completedAt: { gte: $since } }, orderBy: [{ completedAt: desc }], take: 5000) { id status paymentMethod total tipAmount completedAt notes paymentSession { refundedAmount metadata } cashRefund { amount } customer { firstName lastName } }
+      checkoutTransactions(where: { shop: { id: { equals: $shop } }, completedAt: { gte: $since } }, orderBy: [{ completedAt: desc }], take: 5000) { id status paymentMethod total tipAmount completedAt notes paymentSession { refundedAmount metadata } cashRefund { amount } customer { firstName lastName status } }
+      archived: customers(where: { shop: { id: { equals: $shop } }, status: { equals: archived } }, take: 1000) { email }
       paymentReconciliations(where: { shop: { id: { equals: $shop } } }, orderBy: [{ observedAt: desc }], take: 20) { id localStatusBefore remoteStatus localStatusAfter changed amount observedAt }
       giftCards(where: { shop: { id: { equals: $shop } }, status: { not: { equals: pending } } }, orderBy: [{ createdAt: desc }], take: 20) { id code status initialValue balance purchaserName recipientName activatedAt createdAt paymentSession { id status } }
     }`, { shop: shop.id, since });
   if (!result.ok) return null;
   // Only whether the key exists is read; its value never leaves the server.
-  return { shopName: shop.name, timezone: result.data.shop?.timezone || 'UTC', providers: result.data.paymentProviders, sessions: result.data.paymentSessions, receipts: result.data.checkoutTransactions, reconciliations: result.data.paymentReconciliations, giftCards: result.data.giftCards, stripeKeyConfigured: Boolean(process.env.STRIPE_SECRET_KEY) };
+  // Recent receipts leave out receipts of archived customers. An online order counts as theirs when the buyer
+  // used the same mailbox (name+tag@ and name@ are one mailbox). The receipts stay on file and in every total.
+  const mailbox = (email: unknown) => String(email || '').trim().toLowerCase().replace(/\+[^@]*@/, '@');
+  const archivedEmails = new Set(result.data.archived.map((row) => mailbox(row.email)).filter(Boolean));
+  const recentReceipts = result.data.checkoutTransactions.filter((receipt) => receipt.customer?.status !== 'archived'
+    && !archivedEmails.has(mailbox(receipt.paymentSession?.metadata?.buyerEmail)));
+  return { recentReceipts, shopName: shop.name, timezone: result.data.shop?.timezone || 'UTC', providers: result.data.paymentProviders, sessions: result.data.paymentSessions, receipts: result.data.checkoutTransactions, reconciliations: result.data.paymentReconciliations, giftCards: result.data.giftCards, stripeKeyConfigured: Boolean(process.env.STRIPE_SECRET_KEY) };
 }
 
 const refresh = () => { revalidatePath('/dashboard/platform/payments'); revalidatePath('/dashboard/platform/pos'); };

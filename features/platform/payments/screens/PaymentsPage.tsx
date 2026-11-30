@@ -143,10 +143,10 @@ export default async function PaymentsPage() {
               <ul>{[...byTender.entries()].map(([method, entry]) => <li key={method} className="flex justify-between gap-3 border-b py-2.5 text-sm last:border-b-0"><span>{TENDER[method] || label(method)} <span className="text-xs tabular-nums text-muted-foreground">· {entry.count}</span></span><span className="tabular-nums">{money(entry.total)}</span></li>)}</ul>
             )}
           </Section>
-          <Section id="payments-receipts" title="Recent receipts" count={Math.min(15, data.receipts.length)} actions={<Link href="/dashboard/platform/pos" className="text-xs font-medium underline-offset-4 hover:underline">All in POS</Link>}>
-            {!data.receipts.length ? <Empty>No receipts yet.</Empty> : (
+          <Section id="payments-receipts" title="Recent receipts" count={Math.min(15, data.recentReceipts.length)} actions={<Link href="/dashboard/platform/pos" className="text-xs font-medium underline-offset-4 hover:underline">All in POS</Link>}>
+            {!data.recentReceipts.length ? <Empty>No receipts yet.</Empty> : (
               <DataTable label="Recent receipts" className="relative" head={[{ label: 'Customer' }, { label: 'Tender', className: 'max-sm:hidden' }, { label: 'When', className: 'max-md:hidden' }, { label: 'Status' }, { label: 'Total', className: 'text-right' }]}>
-                {data.receipts.slice(0, 15).map((receipt) => (
+                {data.recentReceipts.slice(0, 15).map((receipt) => (
                   <tr key={receipt.id}>
                     <Td><Link className="font-medium underline-offset-4 hover:underline" href={`/dashboard/platform/pos?receipt=${encodeURIComponent(receipt.id)}`}>{receiptName(receipt)}</Link>{onlineOrder(receipt)?.item ? <span className="block text-xs text-muted-foreground">Shop order · {onlineOrder(receipt)?.item}</span> : null}</Td>
                     <Td className="text-muted-foreground max-sm:hidden">{onlineOrder(receipt) ? 'Online card' : TENDER[receipt.paymentMethod] || label(receipt.paymentMethod)}</Td>
