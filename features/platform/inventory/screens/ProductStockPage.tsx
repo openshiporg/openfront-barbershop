@@ -3,6 +3,8 @@ import { PageContainer } from '@/features/dashboard/components/PageContainer';
 import { basePath } from '@/features/dashboard/lib/config';
 import { formatShopDateTime } from '@/features/shared/shop-time';
 import { DataTable, Empty, PageHeader, PillLink, Readouts, Section, StatusCell, Td, type Tone } from '@/features/platform/lib/ui';
+import { getAuthenticatedUser } from '@/features/dashboard/actions/auth';
+import { canUsePlatformPage, type PageAccessUser } from '@/features/platform/lib/pageAccess';
 import { getProductDetailAction } from '../actions/inventory';
 import { AdjustStockButton, ReceiveDeliveryButton } from '../components/InventoryControls';
 
@@ -21,9 +23,12 @@ export default async function ProductStockPage({ params }: { params: Promise<{ i
     { type: 'link' as const, label: 'Inventory', href: '/dashboard/platform/inventory' },
     { type: 'page' as const, label: product.name },
   ];
+  const me = await getAuthenticatedUser();
+  // Product details are edited under Services; a role that cannot open Services is not offered the link.
+  const canEditDetails = canUsePlatformPage((me.success ? me.data?.authenticatedItem : null) as PageAccessUser, 'services');
   const header = (
     <PageHeader title={product.name} tone={tone} meta={`${product.sku || 'No SKU'} · ${money(product.price)} · ${product.status === 'active' ? 'for sale' : product.status}`}
-      actions={<div className="flex flex-wrap items-center gap-1.5"><PillLink href={`/dashboard/platform/services/products/${product.id}`}>Edit details</PillLink><AdjustStockButton productId={product.id} lots={activeLots} /><ReceiveDeliveryButton productId={product.id} suppliers={data.suppliers} cost={product.cost} /></div>} />
+      actions={<div className="flex flex-wrap items-center gap-1.5">{canEditDetails ? <PillLink href={`/dashboard/platform/services/products/${product.id}`}>Edit details</PillLink> : null}<AdjustStockButton productId={product.id} lots={activeLots} /><ReceiveDeliveryButton productId={product.id} suppliers={data.suppliers} cost={product.cost} /></div>} />
   );
   return (
     <PageContainer title={product.name} header={header} breadcrumbs={breadcrumbs}>
