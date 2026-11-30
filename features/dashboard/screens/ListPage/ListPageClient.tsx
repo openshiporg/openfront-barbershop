@@ -108,7 +108,7 @@ export function ListPageClient({
     if (Object.keys(filterWhere).length > 0) {
       whereConditions.push(filterWhere)
     }
-    const hiddenWhere = archivedRecordsWhere(list.key, { ...currentSearchParams, ...(searchString ? { search: searchString } : {}) })
+    const hiddenWhere = archivedRecordsWhere(list.key, { ...currentSearchParams, ...(searchString ? { search: searchString } : {}) }, list.fields)
     if (hiddenWhere) whereConditions.push(hiddenWhere)
 
     const where = whereConditions.length > 0 ? { AND: whereConditions } : {}

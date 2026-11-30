@@ -59,7 +59,7 @@ export async function ListPage({ params, searchParams }: PageProps) {
   if (Object.keys(filterWhere).length > 0) {
     whereConditions.push(filterWhere)
   }
-  const hiddenWhere = archivedRecordsWhere(list.key, searchParamsObj)
+  const hiddenWhere = archivedRecordsWhere(list.key, searchParamsObj, list.fields)
   if (hiddenWhere) whereConditions.push(hiddenWhere)
 
   const where = whereConditions.length > 0 ? { AND: whereConditions } : {}
