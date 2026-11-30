@@ -220,6 +220,8 @@ async function shopTimeZone(prisma: PrismaClient, shopId: string) {
 }
 
 const BOOKING_PAGE_SIZE = 100;
+/** Visits of archived customers are kept but left out of staff boards and visit counts. */
+const SHOWN_VISIT = { OR: [{ customerId: null }, { customer: { status: { not: 'archived' as const } } }] };
 const BOOKING_STATUSES = ['requested', 'confirmed', 'checked_in', 'in_chair', 'completed', 'cancelled', 'no_show'];
 
 export async function getBookingProjection(_root: unknown, args: { date?: string | null; status?: string | null; page?: number | null }, context: Context) {
@@ -230,7 +232,7 @@ export async function getBookingProjection(_root: unknown, args: { date?: string
   const { start, end } = shopDayRange(args.date && /^\d{4}-\d{2}-\d{2}$/.test(args.date) ? args.date : new Date(), timeZone);
   const status = args.status && BOOKING_STATUSES.includes(args.status) ? args.status : null;
   const page = Math.max(1, Math.floor(Number(args.page) || 1));
-  const dayWhere = { shopId, startsAt: { gte: start, lt: end } };
+  const dayWhere = { shopId, startsAt: { gte: start, lt: end }, ...SHOWN_VISIT };
   const listWhere = { ...dayWhere, ...(status ? { status: status as 'requested' } : {}) };
   // Deposit money is separately governed: only payment managers see sessions and can refund.
   const canRefund = (await currentShopForPermission(context.session, 'canManagePayments', context.prisma)) === shopId;
@@ -357,10 +359,11 @@ export async function getCustomersProjection(_root: unknown, args: { search?: st
   const shopFilter = { shop: { id: { equals: shopId } } };
   const timeZone = await shopTimeZone(context.prisma, shopId);
   const customerSelection = 'id firstName lastName phone email status preferredContactMethod acceptsMarketing lastVisitAt createdAt preferredBarber { id }';
+  // Archived customers are left out of the list and found again by searching for them.
   const directoryWhere = { ...shopFilter, ...(search ? { OR: [
     { firstName: { contains: search, mode: 'insensitive' } }, { lastName: { contains: search, mode: 'insensitive' } },
     { phone: { contains: search, mode: 'insensitive' } }, { email: { contains: search, mode: 'insensitive' } },
-  ] } : {}) };
+  ] } : { status: { not: { equals: 'archived' } } }) };
   const [pageCustomers, total, requested] = await Promise.all([
     context.query.Customer.findMany({
       where: directoryWhere,
@@ -374,7 +377,7 @@ export async function getCustomersProjection(_root: unknown, args: { search?: st
   ]);
   const requestedCustomer = requested[0] && !pageCustomers.some((customer) => customer.id === requested[0].id) ? requested[0] : null;
   const customers = requestedCustomer ? [requestedCustomer, ...pageCustomers] : pageCustomers;
-  const statuses = ['active', 'vip', 'needs_attention', 'blocked'];
+  const statuses = ['active', 'vip', 'needs_attention', 'blocked', 'archived'];
   const [statusCounts, waiversByCustomer, relations, preferred, appointmentCounts, duplicates] = await Promise.all([
     Promise.all(statuses.map(status => context.query.Customer.count({ where: { ...shopFilter, status: { equals: status } } }))),
     Promise.all(customers.map(customer => context.query.WaiverForm.findMany({ where: { ...shopFilter, customer: { id: { equals: customer.id } } }, orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], take: CUSTOMER_HISTORY_PREVIEW, query: 'id title waiverType status signedAt createdAt' }))),
@@ -548,13 +551,13 @@ export async function getReportsProjection(_root: unknown, args: { startDate?: s
   if (!timeZone) throw new Error('The shop timezone is not set. Set it in Store Settings to view reports.');
   const { start, end, startDate, endDate, days } = reportRange(args || {}, timeZone);
   const [appointments, settledTransactions, queue, payouts, productLines, completedAppointments, schedules, blockingExceptions, membershipBalances, membershipEvents] = await Promise.all([
-    context.prisma.appointment.groupBy({ by: ['status'], where: { shopId, startsAt: { gte: start, lt: end } }, _count: true }),
+    context.prisma.appointment.groupBy({ by: ['status'], where: { shopId, startsAt: { gte: start, lt: end }, ...SHOWN_VISIT }, _count: true }),
     context.prisma.checkoutTransaction.findMany({ take: 5001, where: { shopId, status: { in: ['paid', 'partially_refunded', 'refunded'] }, completedAt: { gte: start, lt: end } }, select: { id: true, status: true, subtotal: true, discountAmount: true, taxAmount: true, tipAmount: true, total: true, paymentSession: { select: { refundedAmount: true } }, cashRefund: { select: { amount: true, tipAmount: true, taxAmount: true } }, lineItems: { select: { title: true, barberName: true, price: true, durationMinutes: true, service: { select: { id: true } }, appointment: { select: { barberId: true } } } } } }),
     context.prisma.walkInQueueEntry.groupBy({ by: ['status'], where: { shopId, checkedInAt: { gte: start, lt: end } }, _count: true }),
     context.prisma.commissionPayout.aggregate({ where: { shopId, paidAt: { gte: start, lt: end } }, _sum: { totalAmount: true }, _count: true }),
     context.prisma.productSaleLine.findMany({ take: 5001, where: { shopId, occurredAt: { gte: start, lt: end } }, select: { lineType: true, total: true } }),
     // Completions count when the service finished, the same clock receipts use.
-    context.prisma.appointment.findMany({ take: 5001, where: { shopId, status: 'completed', OR: [{ serviceCompletedAt: { gte: start, lt: end } }, { serviceCompletedAt: null, startsAt: { gte: start, lt: end } }] }, select: { durationMinutes: true, barber: { select: { displayName: true } } } }),
+    context.prisma.appointment.findMany({ take: 5001, where: { shopId, status: 'completed', AND: [SHOWN_VISIT], OR: [{ serviceCompletedAt: { gte: start, lt: end } }, { serviceCompletedAt: null, startsAt: { gte: start, lt: end } }] }, select: { durationMinutes: true, barber: { select: { displayName: true } } } }),
     context.prisma.barberSchedule.findMany({ take: 5001, where: { barber: { shopId, status: 'active' }, isWorking: true }, select: { startMinute: true, endMinute: true, breakStartMinute: true, breakEndMinute: true } }),
     context.prisma.scheduleException.findMany({ take: 5001, where: { shopId, status: 'active', exceptionType: { in: ['time_off', 'shop_closure', 'chair_unavailable'] }, startsAt: { lt: end }, endsAt: { gt: start } }, select: { startsAt: true, endsAt: true } }),
     context.prisma.customerPackage.findMany({ take: 5001, where: { shopId, status: { in: ['active', 'paused'] } }, select: { id: true, remainingVisits: true, membershipPlan: { select: { price: true, includedVisits: true } }, servicePackage: { select: { price: true, items: { select: { quantity: true } } } } } }),

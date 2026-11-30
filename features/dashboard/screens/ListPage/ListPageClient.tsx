@@ -28,6 +28,7 @@ import { useSort } from '../../hooks/useSort'
 import { useListItemsQuery } from '../../hooks/useListItems.query'
 import { buildOrderByClause } from '../../lib/buildOrderByClause'
 import { buildWhereClause } from '../../lib/buildWhereClause'
+import { archivedRecordsWhere } from '../../lib/archivedRecords'
 
 interface ListPageClientProps {
   list: any
@@ -107,6 +108,8 @@ export function ListPageClient({
     if (Object.keys(filterWhere).length > 0) {
       whereConditions.push(filterWhere)
     }
+    const hiddenWhere = archivedRecordsWhere(list.key, { ...currentSearchParams, ...(searchString ? { search: searchString } : {}) })
+    if (hiddenWhere) whereConditions.push(hiddenWhere)
 
     const where = whereConditions.length > 0 ? { AND: whereConditions } : {}
 

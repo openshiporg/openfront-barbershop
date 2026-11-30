@@ -89,7 +89,7 @@ function pageHref(search: string, page: number, planSearch: string) {
   return `/dashboard/platform/customers${query ? `?${query}` : ''}`;
 }
 
-const customerTone: Record<CustomerStatus, Tone> = { active: 'live', vip: 'info', needs_attention: 'wait', blocked: 'alert' };
+const customerTone: Record<CustomerStatus, Tone> = { active: 'live', vip: 'info', needs_attention: 'wait', blocked: 'alert', archived: 'off' };
 
 function FeedbackMessage({ feedback }: { feedback: Feedback }) {
   return <div aria-live="polite">{feedback && <Notice tone={feedback.tone}>{feedback.text}</Notice>}</div>;
@@ -377,7 +377,7 @@ function CustomerDetail({ customer, data, search, planSearch, merged, openMerge 
             value={(customer.status || 'active') as CustomerStatus}
             disabled={pending}
             onChange={(status) => { if (status !== customer.status) updateStatus(status); }}
-            options={(['active', 'vip', 'needs_attention', 'blocked'] as CustomerStatus[]).map((status) => ({ value: status, label: <span className="capitalize"><StatusDot tone={customerTone[status]} className="mr-1.5" />{status === 'vip' ? 'VIP' : statusLabel(status)}</span> }))}
+            options={(['active', 'vip', 'needs_attention', 'blocked', 'archived'] as CustomerStatus[]).map((status) => ({ value: status, label: <span className="capitalize"><StatusDot tone={customerTone[status]} className="mr-1.5" />{status === 'vip' ? 'VIP' : statusLabel(status)}</span> }))}
           />
         </div>
         <FeedbackMessage feedback={profileFeedback} />

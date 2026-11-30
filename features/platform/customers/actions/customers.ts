@@ -4,7 +4,7 @@ import { revalidatePath } from 'next/cache';
 import { keystoneClient } from '@/features/dashboard/lib/keystoneClient';
 import { platformRequest, trimmed } from '@/features/platform/lib/platformRequest';
 
-export type CustomerStatus = 'active' | 'vip' | 'needs_attention' | 'blocked';
+export type CustomerStatus = 'active' | 'vip' | 'needs_attention' | 'blocked' | 'archived';
 
 export type CustomerAppointmentSummary = {
   id: string;

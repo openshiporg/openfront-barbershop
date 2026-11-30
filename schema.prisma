@@ -1429,6 +1429,7 @@ enum CustomerStatusType {
   vip
   needs_attention
   blocked
+  archived
 }
 
 enum CustomerPreferredContactMethodType {

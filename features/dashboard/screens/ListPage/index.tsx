@@ -9,6 +9,7 @@ import { getListByPath } from '../../actions/getListByPath'
 import { getAdminMetaAction } from '../../actions'
 import { buildOrderByClause } from '../../lib/buildOrderByClause'
 import { buildWhereClause } from '../../lib/buildWhereClause'
+import { archivedRecordsWhere } from '../../lib/archivedRecords'
 import { notFound } from 'next/navigation'
 import { ListPageClient } from './ListPageClient'
 
@@ -58,6 +59,8 @@ export async function ListPage({ params, searchParams }: PageProps) {
   if (Object.keys(filterWhere).length > 0) {
     whereConditions.push(filterWhere)
   }
+  const hiddenWhere = archivedRecordsWhere(list.key, searchParamsObj)
+  if (hiddenWhere) whereConditions.push(hiddenWhere)
 
   const where = whereConditions.length > 0 ? { AND: whereConditions } : {}
 

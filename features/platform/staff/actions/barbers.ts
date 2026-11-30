@@ -39,7 +39,7 @@ export async function getBarberPageAction(id: string): Promise<BarberPageData | 
         specialties(orderBy: [{ name: asc }]) { id name }
         schedules { id dayOfWeek isWorking startMinute endMinute breakStartMinute breakEndMinute }
         credentials(orderBy: [{ effectiveFrom: desc }]) { id credentialType credentialNumber issuingAuthority jurisdictionCode status effectiveFrom expiresAt supervisionRequired service { id name } supervisor { id displayName } }
-        appointments(orderBy: [{ startsAt: desc }], take: 10) { id startsAt status serviceTitleSnapshot price customer { firstName lastName } }
+        appointments(where: { OR: [{ customer: null }, { customer: { status: { not: { equals: archived } } } }] }, orderBy: [{ startsAt: desc }], take: 10) { id startsAt status serviceTitleSnapshot price customer { firstName lastName } }
         shifts(where: { status: { in: [scheduled, clocked_in] } }, orderBy: [{ scheduledStart: asc }], take: 20) { id status scheduledStart scheduledEnd clockedInAt }
         scheduleExceptions(where: { status: { equals: active }, endsAt: { gt: $now } }, orderBy: [{ startsAt: asc }], take: 20) { id exceptionType startsAt endsAt reason }
       }

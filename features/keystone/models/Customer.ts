@@ -54,6 +54,8 @@ export const Customer = list({
         { label: "VIP", value: "vip" },
         { label: "Needs Attention", value: "needs_attention" },
         { label: "Blocked", value: "blocked" },
+        // Hidden from staff lists and counts; the record and its payments are kept.
+        { label: "Archived", value: "archived" },
       ],
       defaultValue: "active",
     }),

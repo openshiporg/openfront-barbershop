@@ -66,7 +66,7 @@ export async function addCustomerNote(_root: unknown, args: { customerId: string
 
 export async function setCustomerStatus(_root: unknown, args: { customerId: string; status: string; reason?: string | null; idempotencyKey: string }, context: Context) {
   if (!permissions.canManageCustomers({ session: context.session })) return { success: false, error: 'Not authorized to update customers.', customer: null };
-  if (!['active', 'vip', 'needs_attention', 'blocked'].includes(args.status) || !args.idempotencyKey?.trim()) return { success: false, error: 'Customer, valid status, and idempotency key are required.', customer: null };
+  if (!['active', 'vip', 'needs_attention', 'blocked', 'archived'].includes(args.status) || !args.idempotencyKey?.trim()) return { success: false, error: 'Customer, valid status, and idempotency key are required.', customer: null };
   try {
     const hash = hashPublicAccessToken(args.idempotencyKey.trim());
     const customer = await runSerializableTransaction(context.prisma, async (client) => {
