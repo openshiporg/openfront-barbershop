@@ -35,7 +35,7 @@ export const Customer = list({
     },
   },
   ui: {
-    labelField: "fullName",
+    labelField: "recordLabel",
     listView: {
       initialColumns: ["fullName", "phone", "email", "status", "appointments"],
     },
@@ -84,6 +84,18 @@ export const Customer = list({
       field: graphql.field({
         type: graphql.String,
         resolve(item) {
+          return [item.firstName, item.lastName].filter(Boolean).join(" ");
+        },
+      }),
+    }),
+    // How the customer is named on other records (chips on a shop, service, barber or payment). An archived
+    // customer stays on file under their own name, but other records show them only as "Archived customer".
+    recordLabel: virtual({
+      ui: { itemView: { fieldMode: "hidden" }, createView: { fieldMode: "hidden" }, listView: { fieldMode: "hidden" } },
+      field: graphql.field({
+        type: graphql.String,
+        resolve(item) {
+          if (item.status === "archived") return "Archived customer";
           return [item.firstName, item.lastName].filter(Boolean).join(" ");
         },
       }),

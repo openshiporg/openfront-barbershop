@@ -147,9 +147,11 @@ export const Appointment = list({
         async resolve(item, args, context) {
           const appointment = await context.query.Appointment.findOne({
             where: { id: String(item.id) },
-            query: "customer { firstName lastName } service { name } barber { displayName }",
+            query: "customer { firstName lastName status } service { name } barber { displayName }",
           });
-          const customer = appointment?.customer
+          const customer = appointment?.customer?.status === "archived"
+            ? "Archived customer"
+            : appointment?.customer
             ? [appointment.customer.firstName, appointment.customer.lastName].filter(Boolean).join(" ")
             : "Guest";
           return `${customer} · ${appointment?.service?.name || "Service"} · ${appointment?.barber?.displayName || "Any barber"}`;
