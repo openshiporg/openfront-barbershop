@@ -6,11 +6,22 @@
 'use server'
 
 import { keystonePartialQuery } from '../lib/keystoneClient'
+import { archivedRecordsWhere } from '../lib/archivedRecords'
+
+// Writes a filter object as a GraphQL input literal. Values here are fixed keys, enum names and null, never user input.
+function graphqlLiteral(value: unknown): string {
+  if (value === null) return 'null'
+  if (Array.isArray(value)) return `[${value.map(graphqlLiteral).join(', ')}]`
+  if (typeof value === 'object') return `{ ${Object.entries(value as Record<string, unknown>).map(([key, inner]) => `${key}: ${graphqlLiteral(inner)}`).join(', ')} }`
+  if (typeof value === 'string') return /^[a-z_]+$/.test(value) ? value : JSON.stringify(value)
+  return String(value)
+}
 
 export async function getListCounts(
   lists: Array<{
     key: string;
     isSingleton?: boolean;
+    fields?: Array<{ path: string; isFilterable?: unknown }> | Record<string, { isFilterable?: unknown }>;
     graphql?: {
       names: {
         listQueryCountName: string;
@@ -25,9 +36,12 @@ export async function getListCounts(
     if (listsToCount.length === 0) return { success: true, data: {} }
 
     // Build a query to get counts for all non-singleton lists at once
+    // A card counts what its list shows when opened: the same default filter (archived records left out).
     const countQueries = listsToCount.map((list) => {
       const countName = list.graphql?.names?.listQueryCountName
-      return `${list.key}: ${countName}`
+      const fields = Array.isArray(list.fields) ? Object.fromEntries(list.fields.map((field) => [field.path, field])) : list.fields || {}
+      const where = archivedRecordsWhere(list.key, {}, fields)
+      return where ? `${list.key}: ${countName}(where: ${graphqlLiteral(where)})` : `${list.key}: ${countName}`
     })
 
     const query = `query GetListCounts { ${countQueries.join('\n')} }`
