@@ -7,7 +7,8 @@ const nextConfig: NextConfig = {
   reactCompiler: true,
   agentRules: false,
   allowedDevOrigins: ['barbershop.local'],
-  serverExternalPackages: ['graphql'],
+  // One copy of graphql-upload: the request parser and Keystone's Upload scalar must share its Upload class.
+  serverExternalPackages: ['graphql', 'graphql-upload'],
   // Same as E-commerce: room for photo uploads through server actions.
   experimental: {
     serverActions: {
