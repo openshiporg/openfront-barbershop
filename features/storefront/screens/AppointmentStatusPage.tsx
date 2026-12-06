@@ -13,6 +13,7 @@ import { formatShopDateTime } from '../../shared/shop-time';
 import { formatMoney, paymentLabel, statusLabel } from '../lib/format';
 import { timeZoneName } from '../lib/reschedule';
 import { StorefrontShell } from './StorefrontShell';
+import { AddToCalendar } from '../components/AddToCalendar';
 
 function customerName(customer?: PublicAppointmentCustomer | null) {
   return [customer?.firstName, customer?.lastName].filter(Boolean).join(' ') || 'Customer';
@@ -152,6 +153,16 @@ export default async function AppointmentStatusPage({
                   <div><dt>Price</dt><dd className="sf-mono">{formatMoney(receiptLine?.price ?? appointment.price)}</dd></div>
                 </dl>
                 <div className="sf-actions">
+                  {appointment.startsAt && ['requested', 'confirmed'].includes(appointment.status || '') && (receiptLine?.durationMinutes || appointment.durationMinutes) ? (
+                    <AddToCalendar
+                      uid={appointment.id}
+                      title={`${receiptLine?.title || appointment.service?.name || 'Appointment'}${settings?.name ? ` at ${settings.name}` : ''}`}
+                      startsAt={appointment.startsAt}
+                      durationMinutes={(receiptLine?.durationMinutes || appointment.durationMinutes)!}
+                      location={settings?.address}
+                      details={[appointment.barber?.displayName ? `Barber: ${appointment.barber.displayName}` : '', settings?.phone ? `Shop: ${settings.phone}` : ''].filter(Boolean).join('\n')}
+                    />
+                  ) : null}
                   <Link href={`/book?service=${encodeURIComponent(appointment.service?.id || '')}&barber=${encodeURIComponent(appointment.barber?.id || '')}`} className="sf-btn is-primary">Rebook this visit</Link>
                   <Link href="/services" className="sf-btn">Services</Link>
                 </div>
