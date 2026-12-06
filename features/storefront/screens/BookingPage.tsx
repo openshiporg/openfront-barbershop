@@ -15,6 +15,11 @@ import { formatDuration, formatMoney } from '../lib/format';
 import { PayDepositButton } from '../components/PayDepositButton';
 import type { PublicBookingEligibility } from '../../shared/public-booking-eligibility';
 import { shopDays } from '../lib/use-slots';
+import { getOpenDays, type OpenDay } from '../lib/data/open-days';
+import { AddToCalendar } from '../components/AddToCalendar';
+import { barberPhoto } from '../components/BarberCard';
+import { StorefrontImage } from '../components/StorefrontImage';
+import { Users } from 'lucide-react';
 
 function actorStorage(accountId: string) {
   const key = (name: string) => (accountId ? `${name}:account:${accountId}` : name);
@@ -76,6 +81,18 @@ function rememberedPhone(accountId: string) {
   try { return window.localStorage.getItem(phoneKey(accountId)) || ''; } catch { return ''; }
 }
 
+/** "Today", "Tomorrow" or "Mon, Dec 7" for a shop day. */
+function dayName(dateKey: string, timeZone: string) {
+  try {
+    const today = shopDateKey(new Date(), timeZone);
+    if (dateKey === today) return 'Today';
+    const next = new Date(`${today}T12:00:00Z`);
+    next.setUTCDate(next.getUTCDate() + 1);
+    if (dateKey === next.toISOString().slice(0, 10)) return 'Tomorrow';
+  } catch { /* fall through to the plain date */ }
+  return new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', weekday: 'short', month: 'short', day: 'numeric' }).format(new Date(`${dateKey}T12:00:00Z`));
+}
+
 const DAY_PARTS = [
   { key: 'morning', label: 'Morning', until: 12 * 60 },
   { key: 'afternoon', label: 'Afternoon', until: 17 * 60 },
@@ -127,6 +144,9 @@ export function BookingPage({ services, barbers, settings, bookingEligibility, a
     const { min, max } = bookingDateBounds(settings.timezone);
     return /^\d{4}-\d{2}-\d{2}$/.test(requested) && (!min || requested >= min) && (!max || requested <= max) ? requested : defaultBookingDate(settings.timezone);
   });
+  // Until the visitor picks a day, the first day with open times is shown.
+  const dateChosen = useRef(/^\d{4}-\d{2}-\d{2}$/.test(searchParams?.get('date') || ''));
+  const [openDays, setOpenDays] = useState<{ key: string; days: OpenDay[] } | null>(null);
   // A start chosen before arriving here is only kept if it is still offered (checked against loaded slots).
   const [selectedStartsAt, setSelectedStartsAt] = useState(() => searchParams?.get('at') || '');
   const [slots, setSlots] = useState<Record<string, StorefrontTimeSlot[]>>({});
@@ -273,6 +293,42 @@ export function BookingPage({ services, barbers, settings, bookingEligibility, a
     };
   }, [barberIdsToCheck, selectedDate, selectedService, settings, savedCommand]);
 
+  // The next two weeks at a glance: how many times are open on each day.
+  const fortnight = useMemo(() => (settings?.timezone ? shopDays(settings.timezone, 14) : []), [settings?.timezone]);
+  const openDaysKey = `${selectedService?.id}|${barberIdsToCheck.join(',')}`;
+  useEffect(() => {
+    if (!selectedService || !barberIdsToCheck.length || !fortnight.length || savedCommand) return;
+    let cancelled = false;
+    // A few days per request, nearest first, so the strip fills in quickly.
+    const keys = fortnight.map((day) => day.key);
+    (async () => {
+      let known: OpenDay[] = [];
+      let moved = false;
+      const step = Math.max(1, Math.floor(12 / barberIdsToCheck.length));
+      for (let start = 0; start < keys.length; start += step) {
+        const week = keys.slice(start, start + step);
+        // One more try for a group that fails. Days are only ever known in order from today, so a later day
+        // is never offered as the first open one while an earlier day is still unknown.
+        const days = await getOpenDays(selectedService.id, selectedService.durationMinutes, barberIdsToCheck, week).catch(() => null)
+          || await getOpenDays(selectedService.id, selectedService.durationMinutes, barberIdsToCheck, week).catch(() => null);
+        if (cancelled || !days) return;
+        known = [...known, ...days];
+        setOpenDays({ key: openDaysKey, days: known });
+        const firstOpen = known.find((day) => day.count);
+        if (!dateChosen.current && !moved && firstOpen) {
+          moved = true;
+          setSelectedDate((current) => (known.find((day) => day.date === current)?.count ? current : firstOpen.date));
+        }
+      }
+    })().catch(() => { /* the day strip simply shows no counts */ });
+    return () => { cancelled = true; };
+    // openDaysKey folds in the service and barbers.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [openDaysKey, fortnight, savedCommand]);
+  const dayCounts = openDays?.key === openDaysKey ? openDays.days : null;
+  const nextOpen = dayCounts?.find((day) => day.count && day.first && day.date > selectedDate) || dayCounts?.find((day) => day.count && day.first && day.date !== selectedDate) || null;
+  const pickDate = (date: string) => { dateChosen.current = true; setSelectedDate(date); setSelectedStartsAt(''); };
+
   // Exact start instants identify slots; labels are only for display.
   const mergedSlots = useMemo(() => {
     const byInstant = new Map<string, StorefrontTimeSlot>();
@@ -362,6 +418,16 @@ export function BookingPage({ services, barbers, settings, bookingEligibility, a
           {createdAppointment.paymentStatus === 'deposit_due' && onlineDeposits ? <PayDepositButton appointmentId={createdAppointment.id} label={`Pay ${formatMoney(createdAppointment.depositAmount || 0)} deposit to hold it`} /> : null}
           <div className="sf-actions is-block">
             {createdAppointment.paymentStatus === 'deposit_due' && onlineDeposits ? null : <Link href={`/appointment?id=${encodeURIComponent(createdAppointment.id)}`} className="sf-btn is-primary">View status</Link>}
+            {createdAppointment.startsAt && createdAppointment.service?.durationMinutes ? (
+              <AddToCalendar
+                uid={createdAppointment.id}
+                title={`${createdAppointment.service?.name || 'Appointment'}${settings?.name ? ` at ${settings.name}` : ''}`}
+                startsAt={createdAppointment.startsAt}
+                durationMinutes={createdAppointment.service.durationMinutes}
+                location={settings?.address}
+                details={[createdAppointment.barber?.displayName ? `Barber: ${createdAppointment.barber.displayName}` : '', settings?.phone ? `Shop: ${settings.phone}` : ''].filter(Boolean).join('\n')}
+              />
+            ) : null}
             <Link href="/" className="sf-btn">Back to shop</Link>
           </div>
         </section>
@@ -434,8 +500,9 @@ export function BookingPage({ services, barbers, settings, bookingEligibility, a
                   type="button"
                   aria-pressed={selectedBarberId === 'any'}
                   onClick={() => { setSelectedBarberId('any'); setSelectedStartsAt(''); setBarberNotice(null); }}
-                  className="sf-option"
+                  className="sf-option has-photo"
                 >
+                  <span className="sf-option-photo is-any" aria-hidden="true"><Users /></span>
                   <span className="sf-option-title">First available</span>
                   <span className="sf-option-meta">{serviceBarbers.length} {serviceBarbers.length === 1 ? 'barber' : 'barbers'} for this service</span>
                 </button>
@@ -445,8 +512,9 @@ export function BookingPage({ services, barbers, settings, bookingEligibility, a
                     key={barber.id}
                     aria-pressed={selectedBarberId === barber.id}
                     onClick={() => { setSelectedBarberId(barber.id); setSelectedStartsAt(''); setBarberNotice(null); }}
-                    className="sf-option"
+                    className="sf-option has-photo"
                   >
+                    <span className="sf-option-photo"><StorefrontImage src={barberPhoto(barber).src} fallbackSrc={barberPhoto(barber).fallback} alt="" sizes="96px" /></span>
                     <span className="sf-option-title">{barber.displayName}</span>
                     {barber.chairNumber ? <span className="sf-mono sf-small sf-muted">Chair {barber.chairNumber}</span> : <span />}
                   </button>
@@ -456,12 +524,15 @@ export function BookingPage({ services, barbers, settings, bookingEligibility, a
 
             <fieldset className="sf-step">
               <legend><span className="sf-step-no">03</span><span className="sf-step-title">Time</span></legend>
-              <div className="sf-days" role="group" aria-label="This week">
-                {shopDays(settings.timezone).map((day) => (
-                  <button type="button" key={day.key} aria-pressed={selectedDate === day.key} onClick={() => { setSelectedDate(day.key); setSelectedStartsAt(''); }} className="sf-day" aria-label={`${day.weekday} ${day.month} ${day.day}`}>
-                    <span>{day.weekday}</span><b>{day.day}</b>
-                  </button>
-                ))}
+              <div className="sf-days is-fortnight" role="group" aria-label="Next two weeks">
+                {fortnight.map((day) => {
+                  const open = dayCounts?.find((item) => item.date === day.key)?.count;
+                  return (
+                    <button type="button" key={day.key} aria-pressed={selectedDate === day.key} onClick={() => pickDate(day.key)} className={`sf-day ${open === 0 ? 'is-empty' : ''}`} aria-label={`${day.weekday} ${day.month} ${day.day}${open === undefined ? '' : open ? `, ${open} open` : ', no times'}`}>
+                      <span>{day.weekday}</span><b>{day.day}</b><small aria-hidden="true">{open === undefined ? '\u00a0' : open ? `${open} open` : 'None'}</small>
+                    </button>
+                  );
+                })}
               </div>
               <label htmlFor="booking-date" className="sf-field max-w-xs">
                 <span>Or pick a date</span>
@@ -471,7 +542,7 @@ export function BookingPage({ services, barbers, settings, bookingEligibility, a
                   type="date"
                   {...bookingDateBounds(settings.timezone)}
                   value={selectedDate}
-                  onChange={(event) => { setSelectedDate(event.target.value); setSelectedStartsAt(''); }}
+                  onChange={(event) => pickDate(event.target.value)}
                   className="sf-input sf-mono"
                 />
               </label>
@@ -501,7 +572,7 @@ export function BookingPage({ services, barbers, settings, bookingEligibility, a
                 ))}
                 {!loadingSlots && !availabilityError && !mergedSlots.length && (credentialBlocked
                   ? <p>No barber is cleared to book {selectedService?.name || 'this service'} online. Call the shop{settings.phone ? <> at <span className="sf-mono">{settings.phone}</span></> : null}.</p>
-                  : <p>No times on this date.</p>)}
+                  : <p>No times on this date.{nextOpen?.first ? <> <button type="button" className="sf-slot sf-slot-next" onClick={() => { pickDate(nextOpen.date); setSelectedStartsAt(nextOpen.first!.startsAt); }}>Next open: {dayName(nextOpen.date, settings.timezone)} · {nextOpen.first.label}</button></> : null}</p>)}
               </div>
             </fieldset>
 

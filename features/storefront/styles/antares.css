@@ -1167,3 +1167,20 @@ html:has([data-storefront]) body { overflow-x: clip; background: oklch(93.6% 0.0
 /* Visit page "Change this visit": the same time grid as booking (44px buttons, filled when chosen). */
 [data-storefront] .sf-slot-list { grid-template-columns: repeat(auto-fill, minmax(5.5rem, 1fr)); gap: 0.4rem; }
 [data-storefront] .sf-slot-list > .sf-slot { min-height: 2.75rem; }
+
+/* ---------- Booking: two-week day strip, barber photos, next open time ---------- */
+[data-storefront] .sf-days.is-fortnight { row-gap: 0.5rem; }
+[data-storefront] .sf-day small { min-height: 0.9rem; font: 600 0.68rem/1 var(--font-body); letter-spacing: 0; text-transform: none; color: var(--ink-muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+[data-storefront] .sf-day.is-empty span { color: var(--ink-muted); }
+[data-storefront] .sf-day.is-empty:not([aria-pressed='true']) b { text-decoration: line-through; text-decoration-thickness: 1px; color: var(--ink-muted); }
+[data-storefront] .sf-day[aria-pressed='true'] small { color: var(--ink); font-weight: 700; }
+[data-storefront] .sf-option.has-photo { grid-template-columns: auto minmax(0, 1fr) auto; }
+[data-storefront] .sf-option.has-photo .sf-option-photo { position: relative; grid-row: span 2; width: 2.75rem; height: 2.75rem; overflow: hidden; border-radius: 50%; background: var(--paper-3); }
+[data-storefront] .sf-option.has-photo .sf-option-photo .sf-image { position: absolute; inset: 0; }
+[data-storefront] .sf-option.has-photo .sf-option-photo img { object-position: 50% 20%; }
+[data-storefront] .sf-option.has-photo .sf-option-photo.is-any { display: grid; place-items: center; background: var(--sign); color: var(--sign-ink); }
+[data-storefront] .sf-option.has-photo .sf-option-photo.is-any svg { width: 1.25rem; height: 1.25rem; }
+[data-storefront] .sf-option.has-photo .sf-option-meta { grid-column: 2 / -1; }
+[data-storefront] .sf-slot-next { display: block; width: fit-content; margin: 0.5rem 0 0; padding-inline: 0.9rem; }
+[data-storefront] .sf-chair-next { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.25rem 0.5rem; padding-inline: 0.25rem; font-size: var(--text-small); font-weight: 700; }
+[data-storefront] .sf-chair-next span { font: 600 var(--text-label)/1 var(--font-label); letter-spacing: 0.06em; text-transform: uppercase; color: var(--red); }
