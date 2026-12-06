@@ -12,6 +12,7 @@ import { getStorefrontQueueSummary } from '../lib/data/queue';
 import { shopHours } from '../lib/hours';
 import { formatDuration, formatMoney } from '../lib/format';
 import { StorefrontShell } from './StorefrontShell';
+import { ShopJsonLd } from '../components/ShopJsonLd';
 
 const INTERVAL: Record<string, string> = { monthly: 'month', quarterly: 'quarter', annual: 'year' };
 const STOCK = ['is-red', 'is-black', 'is-outline'] as const;
@@ -61,6 +62,7 @@ export default async function HomePage() {
 
   return (
     <StorefrontShell>
+      <ShopJsonLd settings={settings} services={services} />
       <main id="main-content" className="sf-home">
         <section className="sf-hero" aria-labelledby="home-title">
           <div className="sf-hero-head">
