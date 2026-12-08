@@ -16,6 +16,8 @@ Openfront Barbershop is a self-hostable appointment, walk-in, and shop-managemen
 |---|---|
 | **Storefront** | [barbershop.openship.org](https://barbershop.openship.org) |
 | **Dashboard** | [barbershop.openship.org/dashboard](https://barbershop.openship.org/dashboard) |
+| **User** | `barbershop@openship.org` |
+| **Password** | `nhx-URx1Zn-BEv8RrpVkw3IJ` |
 
 [Learn more →](https://openship.org/products/openfront-barbershop)
 
