@@ -1,4 +1,4 @@
-![openfront-barbershop](.github/logo.svg)
+![openfront-barbershop](https://github.com/user-attachments/assets/a52b86ac-8985-4ad2-a911-9943ebc44f16)
 
 [![Deploy with Vercel](https://vercel.com/button)](https://vercel.com/new/clone?repository-url=https%3A%2F%2Fgithub.com%2Fopenshiporg%2Fopenfront-barbershop&env=DATABASE_URL%2CSESSION_SECRET)
 
