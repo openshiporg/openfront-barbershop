@@ -18,7 +18,8 @@ export default async function QueuePage({ searchParams }: { searchParams?: Promi
     entryId ? getStorefrontQueueStatus(entryId) : Promise.resolve(null),
     getStorefrontQueueSummary(),
   ]);
-  const place = lookup?.status === 'found' && summary ? summary.order.indexOf(lookup.entry.id) + 1 : 0;
+  const waiting = lookup?.status === 'found' && ['waiting', 'texted'].includes(lookup.entry.status);
+  const place = waiting && summary ? summary.order.indexOf(lookup.entry.id) + 1 : 0;
   const telephoneHref = phoneHref(settings?.phone);
   const call = telephoneHref && settings?.phone ? <a className="sf-link" href={`tel:${telephoneHref}`}>{settings.phone}</a> : null;
 
@@ -32,14 +33,14 @@ export default async function QueuePage({ searchParams }: { searchParams?: Promi
             <section className="sf-ticket" role="status" aria-label="Queue ticket">
               <div className="sf-ticket-head">
                 <div className="grid gap-3">
-                  <p className="sf-ticket-wait">{place > 0 ? <><small>No. </small>{place}</> : lookup.entry.quotedWaitMinutes != null ? <>{lookup.entry.quotedWaitMinutes}<small> min</small></> : <small>In line</small>}</p>
+                  <p className="sf-ticket-wait">{place > 0 ? <><small>No. </small>{place}</> : !waiting ? <small>{statusLabel(lookup.entry.status)}</small> : lookup.entry.quotedWaitMinutes != null ? <>{lookup.entry.quotedWaitMinutes}<small> min</small></> : <small>In line</small>}</p>
                 </div>
                 <span className="sf-small font-semibold text-end">{settings?.name}</span>
               </div>
               <dl>
                 <div><dt>Status</dt><dd><span className={`sf-dot ${queueTone[lookup.entry.status] || ''}`} aria-hidden="true" />{statusLabel(lookup.entry.status)}</dd></div>
                 {place > 0 ? <div><dt>Place in line</dt><dd className="sf-mono">{place} of {summary!.waiting}</dd></div> : null}
-                <div><dt>Quoted wait</dt><dd>{lookup.entry.quotedWaitMinutes != null ? `About ${lookup.entry.quotedWaitMinutes} minutes` : 'Not quoted yet'}</dd></div>
+                {waiting && <div><dt>Quoted wait</dt><dd>{lookup.entry.quotedWaitMinutes != null ? `About ${lookup.entry.quotedWaitMinutes} minutes` : 'Not quoted yet'}</dd></div>}
                 <div><dt>Barber</dt><dd>{lookup.entry.requestedBarber?.displayName || 'Next available'}</dd></div>
               </dl>
               <div className="sf-actions is-block"><a href={`/queue?id=${encodeURIComponent(lookup.entry.id)}`} className="sf-btn is-primary">Refresh my place</a></div>
