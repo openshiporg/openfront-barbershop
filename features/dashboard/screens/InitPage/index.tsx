@@ -58,30 +58,19 @@ export function InitPage() {
       if ("message" in result && result.message) {
         return {
           message: result.message,
-          formData: {
-            name: formData.get("name") as string,
-            email: formData.get("email") as string,
-          },
+          formData: result.formData,
         };
       }
 
       // If successful, sign in the user
-      await signIn(
-        {
-          message: null,
-          formData: {
-            email: formData.get("email") as string,
-          },
-        },
+      const login = await signIn(
+        { message: null, formData: { email: result.formData.email } },
         formData
       );
 
       return {
-        message: null,
-        formData: {
-          name: formData.get("name") as string,
-          email: formData.get("email") as string,
-        },
+        message: login.message,
+        formData: result.formData,
       };
     },
     initialState

@@ -8,6 +8,7 @@
     "build": "keystone build --no-ui && next build",
     "start": "next start",
     "test:state": "node --import tsx --test tests/cancel-closes-deposit.test.ts",
+    "test:unit": "node --import tsx --test --test-concurrency=1 features/dashboard/actions/__tests__/authPasswordRedaction.test.ts features/dashboard/lib/__tests__/sameOriginMcpFetch.test.ts features/keystone/lib/internal-origin.test.ts features/storefront/lib/data/__tests__/storefrontSettingsDocuments.test.ts tests/barbershop-hours.test.cjs tests/cancel-closes-deposit.test.ts tests/customer-merge.test.cjs tests/customer-reschedule.test.cjs tests/dashboard-error-boundary.test.ts tests/deposit-refund.test.cjs tests/family-security.test.cjs tests/invariants.test.ts tests/onboarding-templates.test.cjs tests/queue-ticket-display.test.cjs tests/shared-dashboard.test.cjs tests/store-settings-save.test.cjs",
     "lint": "eslint .",
     "migrate:gen": "keystone build --no-ui && tsx features/keystone/view-order/generate-view-order.ts && prisma migrate dev",
     "migrate": "prisma migrate deploy"

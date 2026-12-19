@@ -161,6 +161,7 @@ function completionSandbox({ session, env = {}, validationStatus = 200, provider
     captures.network.push({ url: String(url), init });
     return new Response('synthetic provider internal detail', { status: validationStatus });
   }, mocks: {
+    'node:crypto': require('node:crypto'),
     'ai': { convertToModelMessages: async messages => messages, stepCountIs: n => n,
       streamText: config => {
         captures.streams.push(config);
@@ -236,6 +237,42 @@ test('shared and local requests stream end-to-end through mocked provider/MCP wi
     assert.equal(captures.sessions.length, local ? 0 : 1);
   }
   assert.equal(globalThis.fetch, originalFetch);
+});
+
+test('active completion uses the server transport origin or stops before creating a transport', async () => {
+  const configured = { NODE_ENV: 'production', APP_ORIGIN: 'https://shop.invalid' };
+  const port = String(process.pid % 30000 + 1024);
+  for (const [env, origin] of [
+    [configured, configured.APP_ORIGIN],
+    [{ ...configured, PORT: port }, 'http://127.0.0.1:' + port],
+    [{ NODE_ENV: 'production' }, null],
+  ]) {
+    const { POST, captures } = completionSandbox({ env });
+    const response = await POST(completionRequest({ useLocalKeys: true, apiKey: 'synthetic-key', model: 'test' }));
+    assert.equal(response.status, origin ? 200 : 500);
+    assert.equal(captures.transports.length, origin ? 1 : 0);
+    if (origin) {
+      const { endpoint, options } = captures.transports[0];
+      assert.equal(endpoint.href, origin + '/api/mcp-transport/http');
+      await options.fetch(endpoint);
+      const request = captures.network.at(-1);
+      assert.equal(request.url, endpoint.href);
+      assert.equal(request.init.headers.get('cookie'), 'keystonejs-session=synthetic-session');
+      assert.equal(request.init.redirect, 'manual');
+    }
+  }
+});
+
+test('initial and password reset states retain only the expected values even on exceptions', async () => {
+  for (const throws of [false, true]) {
+    const { auth } = authSandbox({ success: true, data: { sendUserPasswordResetLink: true } }, throws);
+    const initial = await auth.createInitialUser({}, form());
+    assert.deepEqual(plain(initial.formData), { email: 'test@example.invalid', name: 'Test' });
+    for (const mode of ['request', 'reset']) {
+      const result = await auth.resetPassword({}, form(), mode);
+      assert.deepEqual(plain(result.formData), { email: 'test@example.invalid' });
+    }
+  }
 });
 
 test('missing configuration/local key and provider failures return plain errors without detail leaks', async () => {

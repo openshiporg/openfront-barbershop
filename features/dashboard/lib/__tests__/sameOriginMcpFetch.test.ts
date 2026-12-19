@@ -52,13 +52,16 @@ test('does not overwrite a caller cookie on non-MCP requests', async () => {
 });
 
 test('completion route anchors cookie-bearing MCP requests to the configured server origin', () => {
-  const wrapper = readFileSync(resolve(process.cwd(), 'app/api/completion/route.ts'), 'utf8');
-  assert.match(wrapper, /export \{ POST \} from '@\/features\/platform\/ai\/api\/completion'/);
-  const source = readFileSync(resolve(process.cwd(), 'features/platform/ai/api/completion.ts'), 'utf8');
-
-  assert.match(source, /import \{ getBaseUrl \} from ['"]@\/features\/dashboard\/lib\/getBaseUrl['"]/);
-  assert.match(source, /new URL\(['"]\/api\/mcp-transport\/http['"], await getBaseUrl\(\)\)/);
-  assert.doesNotMatch(source, /new URL\([^)]*,\s*req\.url\s*\)/);
+  const route = readFileSync(resolve(process.cwd(), 'app/api/completion/route.ts'), 'utf8');
+  const platform = readFileSync(resolve(process.cwd(), 'features/platform/ai/api/completion.ts'), 'utf8');
+  for (const source of [route, platform]) {
+    assert.match(source, /import { loopbackOrigin } from '@\/features\/keystone\/lib\/internal-origin'/);
+    assert.match(source, /import { trustedOrigin } from '@\/features\/shared\/trusted-origin'/);
+    assert.match(source, /new URL\('\/api\/mcp-transport\/http', loopbackOrigin\(\) \?\? trustedOrigin\(\)\)/);
+    assert.doesNotMatch(source, /req\.url|getBaseUrl|x-forwarded-host/i);
+  }
+  assert.match(route, /new StreamableHTTPClientTransport\(endpoint, \{\s*fetch: createScopedMcpFetch\(endpoint, cookie\)/);
+  assert.match(platform, /new StreamableHTTPClientTransport\(mcpEndpoint, \{\s*fetch: createSameOriginMcpFetch\(\{\s*endpoint: mcpEndpoint,/);
 });
 
 test('keeps simultaneous request cookies instance-scoped', async () => {

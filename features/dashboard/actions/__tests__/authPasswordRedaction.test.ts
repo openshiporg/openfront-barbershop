@@ -64,13 +64,23 @@ for (const { flow, formData, expected } of cases) {
 test('every auth action result redacts password-bearing form state', () => {
   const properties = returnedFormDataProperties('features/dashboard/actions/auth.ts');
 
-  assert.ok(properties.length > 0);
+  // The current action contract omits password entirely, even when blank.
+  // Require exact shorthand fields (no spreads, assignments, or extra keys).
+  const counts: Record<string, number> = {};
   for (const property of properties) {
-    assert.ok(
-      ts.isCallExpression(property.initializer) && property.initializer.expression.getText() === 'redactPassword',
-      `unredacted auth formData result: ${property.getText()}`,
-    );
+    let owner: ts.Node = property;
+    while (owner.parent && !ts.isFunctionDeclaration(owner)) owner = owner.parent;
+    assert.ok(ts.isFunctionDeclaration(owner) && owner.name);
+    const action = owner.name.text;
+    counts[action] = (counts[action] ?? 0) + 1;
+    const state = property.initializer;
+    assert.ok(ts.isObjectLiteralExpression(state), property.getText());
+    assert.deepEqual(state.properties.map(field => {
+      assert.ok(ts.isShorthandPropertyAssignment(field) && !field.objectAssignmentInitializer);
+      return field.name.text;
+    }), action === 'createInitialUser' ? ['name', 'email'] : ['email']);
   }
+  assert.deepEqual(counts, { signIn: 2, signUp: 2, createInitialUser: 3, resetPassword: 6 });
 });
 
 test('initial-user UI forwards only the redacted action form state after failures', () => {
