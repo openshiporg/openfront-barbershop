@@ -23,31 +23,38 @@ export function shopDays(timeZone: string, count = 7): ShopDay[] {
  * (exact start instants identify slots; labels are display only).
  */
 export function useSlots({ serviceId, durationMinutes, barberIds, date }: { serviceId?: string; durationMinutes?: number; barberIds: string[]; date: string }) {
-  const [state, setState] = useState<{ key: string; slots: StorefrontTimeSlot[]; error: string | null }>({ key: '', slots: [], error: null });
-  const key = `${serviceId}|${durationMinutes}|${barberIds.join(',')}|${date}`;
+  // Callers rebuild barberIds on render. Equal lists share a lookup, but returning
+  // to a previous choice must wait for its new read, even with the same date.
+  const roster = JSON.stringify(barberIds);
+  const request = useMemo(() => {
+    const ids: string[] = JSON.parse(roster);
+    return serviceId && durationMinutes && ids.length && date ? { serviceId, durationMinutes, ids, date } : null;
+  }, [serviceId, durationMinutes, roster, date]);
+  const [state, setState] = useState<{ request: NonNullable<typeof request>; slots: StorefrontTimeSlot[]; error: string | null } | null>(null);
 
   useEffect(() => {
-    if (!serviceId || !durationMinutes || !barberIds.length || !date) return;
+    if (!request) return;
+    const { serviceId, durationMinutes, ids, date } = request;
     let cancelled = false;
-    Promise.all(barberIds.map((barberId) => getAvailableTimeSlots(barberId, date, durationMinutes, serviceId)))
+    Promise.all(ids.map((barberId) => getAvailableTimeSlots(barberId, date, durationMinutes, serviceId)))
       .then((results) => {
         if (cancelled) return;
         const byInstant = new Map<string, StorefrontTimeSlot>();
         for (const result of results) for (const slot of result.slots) byInstant.set(slot.startsAt, slot);
         setState({
-          key,
+          request,
           slots: [...byInstant.values()].sort((a, b) => a.startsAt.localeCompare(b.startsAt)),
           error: results.some((result) => result.error) ? 'Some times couldn’t be loaded. Try again or call the shop.' : null,
         });
       })
-      .catch(() => { if (!cancelled) setState({ key, slots: [], error: 'Available times couldn’t be loaded. Try again or call the shop.' }); });
+      .catch(() => { if (!cancelled) setState({ request, slots: [], error: 'Available times couldn’t be loaded. Try again or call the shop.' }); });
     return () => { cancelled = true; };
-    // barberIds is folded into `key`.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [key]);
+  }, [request]);
 
-  const loading = Boolean(serviceId && durationMinutes && barberIds.length && date) && state.key !== key;
-  return useMemo(() => ({ loading, slots: loading ? [] : state.slots, error: loading ? null : state.error }), [loading, state]);
+  return useMemo(() => {
+    if (!state || state.request !== request) return { loading: Boolean(request), slots: [], error: null };
+    return { loading: false, slots: state.slots, error: state.error };
+  }, [request, state]);
 }
 
 /** Query string that opens /book with the visitor's choices already made. */
