@@ -7,11 +7,11 @@ const path = require('node:path');
 const vm = require('node:vm');
 const ts = require('typescript');
 
-function load(relative) {
+function load(relative, resolve = require) {
   const source = fs.readFileSync(path.resolve(__dirname, '..', relative), 'utf8');
   const { outputText } = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } });
   const module = { exports: {} };
-  vm.runInNewContext(outputText, { module, exports: module.exports, require });
+  vm.runInNewContext(outputText, { module, exports: module.exports, require: resolve });
   return module.exports;
 }
 
@@ -43,4 +43,20 @@ test('round-trips time inputs and reports the next opening', () => {
   assert.equal(hours.nextPostedOpening(week, 'friday', 21 * 60), 'Opens Sat 8:00 AM');
   assert.equal(hours.nextPostedOpening(week, 'monday', 7 * 60), 'Opens 9:00 AM');
   assert.equal(hours.nextPostedOpening(week, 'monday', 20 * 60), 'Opens Wed 9:00 AM');
+});
+
+// Staff bookings, rescheduling and waitlist use the same wall-clock parser.
+const shopTime = load('features/shared/shop-time.ts');
+const { parseShopDateTime } = load('features/platform/booking/lib/shopTimeInput.ts', id => {
+  assert.equal(id, '@/features/shared/shop-time');
+  return shopTime;
+});
+for (const [day, time] of [['2027-02-29', '09:00'], ['2027-04-31', '09:00'], ['2027-03-01', '09:60'], ['2027-03-01', '24:00'], ['0099-01-01', '08:00'], ['2027-03-14', '02:30']]) {
+  test(`reject invalid New York shop input ${day} ${time}`, () => {
+    assert.equal(parseShopDateTime(day, time, 'America/New_York').ok, false);
+  });
+}
+test('valid shop inputs retain leap day, local midnight and DST conversion', () => {
+  assert.equal(parseShopDateTime('2028-02-29', '23:59', 'America/New_York').iso, '2028-03-01T04:59:00.000Z');
+  assert.equal(parseShopDateTime('2027-03-15', '00:00', 'America/New_York').iso, '2027-03-15T04:00:00.000Z');
 });
