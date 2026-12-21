@@ -58,7 +58,7 @@ export default async function BarberDetailPage({ params }: { params: Promise<{ i
                 <ul className="sf-ledger">
                   {offered.map((service) => (
                     <li key={service.id}>
-                      <Link href={service.depositRequired ? `/services/${service.id}` : `/book?service=${encodeURIComponent(service.id)}&barber=${encodeURIComponent(barber.id)}`} className="w-full justify-between gap-3">
+                      <Link href={service.depositRequired ? `/services/${encodeURIComponent(service.id)}?fromBarber=${encodeURIComponent(barber.id)}` : `/book?service=${encodeURIComponent(service.id)}&barber=${encodeURIComponent(barber.id)}`} className="w-full justify-between gap-3">
                         <span>{service.name} <span className="sf-muted sf-mono">· {formatDuration(service.durationMinutes)}</span></span>
                         <span className="sf-mono">{formatMoney(service.price)}</span>
                       </Link>

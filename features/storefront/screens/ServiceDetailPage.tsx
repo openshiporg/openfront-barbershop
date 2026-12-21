@@ -18,7 +18,10 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
 
 const FALLBACK = '/images/barbershop/antares/service-classic-cut.webp';
 
-export default async function ServiceDetailPage({ params }: { params: Promise<{ id: string }> }) {
+export default async function ServiceDetailPage({ params, searchParams }: {
+  params: Promise<{ id: string }>;
+  searchParams?: Promise<{ fromBarber?: string | string[] }>;
+}) {
   const { id } = await params;
   const [services, allBarbers, onlineDeposits, settings] = await Promise.all([getAllServices(), getAllBarbers(), getOnlineDepositsEnabled(), getPublicStorefrontSettings()]);
   const telephone = phoneHref(settings?.phone);
@@ -27,6 +30,8 @@ export default async function ServiceDetailPage({ params }: { params: Promise<{ 
   const image = service.imagePath?.endsWith('.svg') ? undefined : service.imagePath;
   const specialistIds = new Set((service.specialists || []).map((barber) => barber.id));
   const barbers = specialistIds.size ? allBarbers.filter((barber) => specialistIds.has(barber.id)) : allBarbers;
+  const fromBarber = (await searchParams)?.fromBarber;
+  const profile = typeof fromBarber === 'string' ? barbers.find((barber) => barber.id === fromBarber) : undefined;
   const bookable = !service.depositRequired || onlineDeposits;
   const others = services.filter((item) => item.id !== service.id).slice(0, 2);
   const [first, ...rest] = service.name.split(/\s+/);
@@ -35,7 +40,7 @@ export default async function ServiceDetailPage({ params }: { params: Promise<{ 
     <StorefrontShell>
       <main id="main-content" className="sf-detail">
         <section className="sf-detail-lead" aria-labelledby="service-title">
-          <Link href="/services" className="sf-arrow-link"><ArrowLeft aria-hidden="true" /> Services</Link>
+          <Link href={profile ? `/barbers/${encodeURIComponent(profile.id)}` : '/services'} className="sf-arrow-link"><ArrowLeft aria-hidden="true" /> {profile ? profile.displayName : 'Services'}</Link>
           <h1 id="service-title" className="sf-detail-title">
             {service.category?.name ? <span className="sf-detail-stamp" aria-hidden="true">{service.category.name}</span> : null}
             <span>{first}</span>{rest.length ? <span> {rest.join(' ')}</span> : null}
