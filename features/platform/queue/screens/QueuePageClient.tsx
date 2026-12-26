@@ -80,6 +80,8 @@ export function QueuePageClient({ data, breadcrumbs }: { data: QueueProjectionDa
   const convertToAppointment = (entry: QueueEntry) => run(() => createAppointmentFromQueue(entry), (result) => queueSeatFeedback(result, entry.id), interruptedQueueSeatMessage);
 
   const totalPages = Math.max(1, Math.ceil(data.activeMatching / data.pageSize));
+  // Guests leave while a later page is open, so the page being shown may no longer exist.
+  const pastEnd = data.activeMatching > 0 && data.page > totalPages;
   const firstShown = data.activeMatching ? (data.page - 1) * data.pageSize + 1 : 0;
   const lastShown = Math.min(data.activeMatching, data.page * data.pageSize);
   // Positions are only true on the unfiltered first page.
@@ -217,7 +219,7 @@ export function QueuePageClient({ data, breadcrumbs }: { data: QueueProjectionDa
             <h2 id="queue-line" className="text-sm font-semibold">
               Line
               <span className="ml-2 text-xs font-normal tabular-nums text-muted-foreground" role="status">
-                {data.activeMatching ? `${firstShown}–${lastShown} of ${data.activeMatching}${data.search ? ' matching' : ''}` : '0'}
+                {data.activeMatching ? `${pastEnd ? '' : `${firstShown}–${lastShown} of `}${data.activeMatching}${data.search ? ' matching' : ''}` : '0'}
               </span>
             </h2>
             <form action="/dashboard/platform/queue" role="search" className="relative w-full sm:w-72">
@@ -246,7 +248,7 @@ export function QueuePageClient({ data, breadcrumbs }: { data: QueueProjectionDa
                 {!line.length && !seated.length && (
                   <tr className="max-md:block">
                     <td colSpan={6} className="px-3 py-6 text-sm text-muted-foreground max-md:block">
-                      <span className="mr-3">{data.activeMatching > 0 ? 'Not on this page.' : empty}</span>
+                      <span className="mr-3">{pastEnd ? <>This page is no longer available. <Link className="font-medium text-foreground underline underline-offset-4" href={queueHref(data.search, totalPages)}>{data.search ? 'Back to matches' : 'Back to the line'}</Link></> : data.activeMatching > 0 ? 'Not on this page.' : empty}</span>
                       {!data.search && !adding && <Pill size="sm" onClick={() => setAdding(true)}><Plus />Add walk-in</Pill>}
                     </td>
                   </tr>
@@ -256,7 +258,7 @@ export function QueuePageClient({ data, breadcrumbs }: { data: QueueProjectionDa
           </div>
         </section>
 
-        <Pager label="Queue pages" page={data.page} pages={totalPages} prev={data.page > 1 ? queueHref(data.search, data.page - 1) : null} next={data.page < totalPages ? queueHref(data.search, data.page + 1) : null} />
+        {!pastEnd && <Pager label="Queue pages" page={data.page} pages={totalPages} prev={data.page > 1 ? queueHref(data.search, data.page - 1) : null} next={data.page < totalPages ? queueHref(data.search, data.page + 1) : null} />}
 
         <Section id="served" title="Recently served" count={servedEntries.length} actions={<Link className="text-xs font-medium underline-offset-4 hover:underline" href="/dashboard/walk-in-queue-entries">All history</Link>}>
           {servedEntries.length ? (
