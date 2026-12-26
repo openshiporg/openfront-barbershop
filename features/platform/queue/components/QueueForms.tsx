@@ -53,7 +53,8 @@ export function AddWalkInForm({ services, barbers, onClose }: { services: QueueS
 
   return (
     <div className="space-y-3">
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+      {/* Locked while saving: a success clears these fields, and a retry needs exactly what was sent. */}
+      <fieldset disabled={pending} className="grid min-w-0 gap-3 sm:grid-cols-2 lg:grid-cols-3">
         <div className="grid gap-1"><Label htmlFor={`${id}-name`}>Guest name</Label><Input className="rounded-[6px]" id={`${id}-name`} value={name} maxLength={120} onChange={(event) => setName(event.target.value)} /></div>
         <div className="grid gap-1"><Label htmlFor={`${id}-phone`}>Phone (optional)</Label><Input className="rounded-[6px]" id={`${id}-phone`} value={phone} maxLength={40} inputMode="tel" onChange={(event) => setPhone(event.target.value)} /></div>
         <div className="grid gap-1"><Label htmlFor={`${id}-party`}>Party size</Label><Input className="rounded-[6px]" id={`${id}-party`} value={partySize} inputMode="numeric" onChange={(event) => setPartySize(event.target.value)} /></div>
@@ -73,7 +74,7 @@ export function AddWalkInForm({ services, barbers, onClose }: { services: QueueS
         </div>
         <div className="grid gap-1"><Label htmlFor={`${id}-wait`}>Quoted wait, min (optional)</Label><Input className="rounded-[6px]" id={`${id}-wait`} value={wait} inputMode="numeric" onChange={(event) => setWait(event.target.value)} /></div>
         <div className="grid gap-1 sm:col-span-2 lg:col-span-3"><Label htmlFor={`${id}-notes`}>Notes (optional)</Label><Input className="rounded-[6px]" id={`${id}-notes`} value={notes} maxLength={1000} onChange={(event) => setNotes(event.target.value)} /></div>
-      </div>
+      </fieldset>
       <Track>
         <Pill variant="primary" disabled={pending} onClick={submit}>{pending ? 'Adding…' : 'Add to queue'}</Pill>
         <Pill disabled={pending} onClick={onClose}>Close</Pill>
