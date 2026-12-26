@@ -84,8 +84,11 @@ export function QueuePageClient({ data, breadcrumbs }: { data: QueueProjectionDa
   const ranked = !data.search && data.page === 1;
 
   const waitingCount = (counts.waiting || 0) + (counts.texted || 0);
-  const longest = line.reduce<string | null>((oldest, entry) => (!entry.checkedInAt ? oldest : !oldest || entry.checkedInAt < oldest ? entry.checkedInAt : oldest), null);
+  // Shop-wide, so only the unfiltered first page can tell.
+  const longest = !ranked ? null : line.reduce<string | null>((oldest, entry) => (!entry.checkedInAt ? oldest : !oldest || entry.checkedInAt < oldest ? entry.checkedInAt : oldest), null);
 
+  // Search and paging can leave a seated guest out of this view; then an empty chair is not known to be free.
+  const allSeatedShown = seated.length >= (counts.in_chair || 0);
   // One cell per barber; a chair shows the walk-in seated with that barber.
   const chairs: ChairCell[] = barbers.map((barber) => {
     const guest = seated.find((entry) => entry.requestedBarber?.id === barber.id || (!entry.requestedBarber?.id && entry.appointment?.barberNameSnapshot && entry.appointment.barberNameSnapshot === barber.displayName));
@@ -98,10 +101,10 @@ export function QueuePageClient({ data, breadcrumbs }: { data: QueueProjectionDa
       };
     }
     // A free chair says who it is waiting for: the first guest in line who asked for this barber.
-    const nextUp = line.find((entry) => entry.requestedBarber?.id === barber.id);
+    const nextUp = ranked ? line.find((entry) => entry.requestedBarber?.id === barber.id) : undefined;
     return {
-      id: barber.id, barber: barber.displayName || 'Barber', chair: barber.chairNumber, tone: 'off', occupant: 'Free',
-      detail: nextUp ? `Next up ${nextUp.customerName || 'Guest'}` : 'No walk-in seated',
+      id: barber.id, barber: barber.displayName || 'Barber', chair: barber.chairNumber, tone: 'off', occupant: allSeatedShown ? 'Free' : 'May be occupied',
+      detail: nextUp ? `Next up ${nextUp.customerName || 'Guest'}` : allSeatedShown ? 'No walk-in seated' : data.search ? 'Clear search to check' : 'Check other pages',
     };
   });
 
