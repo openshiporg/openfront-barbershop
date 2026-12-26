@@ -44,7 +44,7 @@ export function AddWalkInForm({ services, barbers, onClose }: { services: QueueS
         if (!result.success || typeof result.data?.queueEntryId !== 'string') { setError(result.error || 'The walk-in could not be confirmed. Refresh the queue before retrying.'); return; }
         settle();
         setStatus(result.data?.replayed ? 'This guest was already added; no duplicate was created.' : `${input.customerName} added to the queue.`);
-        setName(''); setPhone(''); setPartySize('1'); setNotes(''); setServiceId(''); setBarberId('');
+        setName(''); setPhone(''); setPartySize('1'); setWait(''); setNotes(''); setServiceId(''); setBarberId('');
       } catch {
         setError('Connection interrupted. The guest may have been added. Submit again without changes to check; it will not create a duplicate.');
       }
