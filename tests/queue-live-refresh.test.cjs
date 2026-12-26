@@ -31,7 +31,7 @@ function desk(...guests) {
   const jsx = (type, props) => ({ type, props });
   const command = async () => answer;
   const ports = {
-    react, 'react/jsx-runtime': { jsx, jsxs: jsx, Fragment: 'fragment' }, 'next/link': { __esModule: true, default: 'a' }, 'next/navigation': { useRouter: () => router },
+    react, 'react/jsx-runtime': { jsx, jsxs: jsx, Fragment: 'fragment' }, 'next/link': { __esModule: true, default: 'a' }, 'next/form': { __esModule: true, default: 'form' }, 'next/navigation': { useRouter: () => router },
     'lucide-react': new Proxy({}, { get: () => 'svg' }), 'lib/utils': { cn: () => '' }, 'features/dashboard/components/PageContainer': { PageContainer: 'main' },
     'features/platform/lib/ui': { liveStamp: () => '', Notice: 'p', PageHeader: 'header', Pager: 'nav', Pill: 'button', PillLink: 'a', Section: 'section', StatusCell: 'span', Track: 'div' },
     'features/platform/booking/components/FloorKit': { ChairStrip: 'ul', sinceLabel: () => '', stack: {} },

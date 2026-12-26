@@ -1,6 +1,7 @@
 'use client';
 
 import { Fragment, useMemo, useState, useTransition } from 'react';
+import Form from 'next/form';
 import Link from 'next/link';
 import { Plus, RefreshCw, Search, X } from 'lucide-react';
 import { PageContainer } from '@/features/dashboard/components/PageContainer';
@@ -222,12 +223,13 @@ export function QueuePageClient({ data, breadcrumbs }: { data: QueueProjectionDa
                 {data.activeMatching ? `${pastEnd ? '' : `${firstShown}–${lastShown} of `}${data.activeMatching}${data.search ? ' matching' : ''}` : '0'}
               </span>
             </h2>
-            <form action="/dashboard/platform/queue" role="search" className="relative w-full sm:w-72">
+            {/* A plain form would load a new page and lose a walk-in still being typed above. */}
+            <Form action="/dashboard/platform/queue" prefetch={false} role="search" className="relative w-full sm:w-72">
               <label htmlFor="queue-search" className="sr-only">Search the queue</label>
               <Search aria-hidden="true" className="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-              <input id="queue-search" name="q" type="search" defaultValue={data.search} placeholder="Name or phone, then Enter" className="h-9 w-full rounded-[6px] border bg-background pl-8 pr-16 text-sm placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" />
+              <input key={data.search} id="queue-search" name="q" type="search" defaultValue={data.search} placeholder="Name or phone, then Enter" className="h-9 w-full rounded-[6px] border bg-background pl-8 pr-16 text-sm placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" />
               {data.search && <Link href="/dashboard/platform/queue" className="absolute right-1.5 top-1/2 inline-flex h-7 -translate-y-1/2 items-center rounded-[6px] px-2 text-xs font-medium text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">Clear</Link>}
-            </form>
+            </Form>
           </div>
 
           <div className={stack.wrap}>
