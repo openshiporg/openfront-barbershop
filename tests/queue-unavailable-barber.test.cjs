@@ -1,6 +1,6 @@
 // Run from the repository root: node --test tests/queue-unavailable-barber.test.cjs
-// A waiting guest keeps the barber they asked for even after that barber stops taking bookings or the service.
-// The real change form; React's hooks and the save command are stand-ins, so no queue entry is changed.
+// A guest keeps the barber they asked for when the service changes, or that barber stops taking bookings or the service.
+// The real add and change forms; React's hooks and the save command are stand-ins, so no queue entry is changed.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -16,8 +16,9 @@ const nodes = (node) => (Array.isArray(node) ? node.flatMap(nodes) : node?.props
 
 const SAM = { id: 'sam', displayName: 'Sam', chairNumber: '1' }, LEE = { id: 'lee', displayName: 'Lee', chairNumber: '2' };
 const CUT = { id: 'cut', name: 'Cut', specialistIds: [] }, SHAVE = { id: 'shave', name: 'Shave', specialistIds: ['lee'] };
+const BEARD = { id: 'beard', name: 'Beard', specialistIds: ['sam', 'lee'] };
 
-function form(props) {
+function form(props, adding = false) {
   const slots = [], sent = [];
   let index = 0;
   const jsx = (type, own) => ({ type, props: own });
@@ -26,18 +27,20 @@ function form(props) {
       useId: () => 'id', useMemo: (make) => make(), useTransition: () => [false, (run) => run()],
       useState(initial) { const slot = slots[index++] ??= { value: initial }; return [slot.value, (value) => { slot.value = value; }]; },
     },
-    'react/jsx-runtime': { jsx, jsxs: jsx }, '@/components/ui/input': {}, '@/components/ui/label': { Label: 'label' },
+    'react/jsx-runtime': { jsx, jsxs: jsx }, '@/components/ui/input': { Input: 'input' }, '@/components/ui/label': { Label: 'label' },
     '@/features/platform/lib/useCommandKey': { useCommandKey: () => ({ keyFor: () => 'key', settle() {} }) },
     '@/features/platform/lib/ui': { Notice: 'p', Pill: 'button', Track: 'div', selectClass: '' },
-    '../actions/queue': { assignQueueEntryAction: async (input) => { sent.push([input.requestedServiceId, input.requestedBarberId]); return { success: true, data: { queueEntryId: 'zed' } }; } },
+    '../actions/queue': { assignQueueEntryAction: async (input) => { sent.push([input.requestedServiceId, input.requestedBarberId]); return { success: true, data: { queueEntryId: 'zed' } }; },
+      createStaffQueueEntryAction: async (input) => { sent.push([input.requestedServiceId, input.requestedBarberId]); return { success: true, data: { queueEntryId: 'zed' } }; } },
   };
   const out = {};
   Function('exports', 'require', outputText)(out, (id) => ports[id]);
-  const view = () => { index = 0; return nodes(out.AssignQueueEntryForm({ queueEntryId: 'zed', currentServiceId: 'cut', currentBarberId: 'sam', currentBarberName: 'Sam', services: [CUT, SHAVE], barbers: [SAM, LEE], onClose() {}, ...props })); };
+  const view = () => { index = 0; return nodes((adding ? out.AddWalkInForm : out.AssignQueueEntryForm)({ queueEntryId: 'zed', currentServiceId: 'cut', currentBarberId: 'sam', currentBarberName: 'Sam', services: [CUT, SHAVE, BEARD], barbers: [SAM, LEE], onClose() {}, ...props })); };
   const select = (name) => view().find((node) => node.type === 'select' && node.props.id === `id-${name}`);
   const options = (name) => nodes(select(name)).filter((node) => node.type === 'option');
   return {
-    sent, refresh(next) { props = { ...props, ...next }; },
+    sent, name(value) { view().find((node) => node.props.id === 'id-name').props.onChange({ target: { value } }); },
+    refresh(next) { props = { ...props, ...next }; },
     options: () => options('barber').map(text),
     /** What the box reads: a select whose value matches no option falls back to its first one. */
     shows(name) { const list = options(name), { value } = select(name).props; return text(list.find((node) => node.props.value === value) ?? list[0]); },
@@ -47,7 +50,7 @@ function form(props) {
       assert.ok(option, `${label} is offered`);
       if (this.shows(name) !== label && !option.props.disabled) select(name).props.onChange({ target: { value: option.props.value } });
     },
-    async save() { view().find((node) => node.type === 'button' && text(node) === 'Save').props.onClick(); await new Promise(setImmediate); return view().filter((node) => node.type === 'p').map(text).join(); },
+    async save() { view().find((node) => node.type === 'button' && /^(Save|Add to queue)$/.test(text(node))).props.onClick(); await new Promise(setImmediate); return view().filter((node) => node.type === 'p').map(text).join(); },
   };
 }
 
@@ -86,6 +89,7 @@ test('available, unset and re-chosen barbers behave as before', async () => {
   assert.deepEqual(zed.options(), ['Any barber', 'Sam · Chair 1', 'Lee · Chair 2']);
   assert.equal(zed.shows('barber'), 'Sam · Chair 1');
   await zed.save();
+  zed.pick('barber', 'Any barber');
   zed.pick('service', 'Shave');
   assert.equal(zed.shows('barber'), 'Any barber');
   assert.deepEqual(zed.options(), ['Any barber', 'Lee · Chair 2']);
@@ -95,4 +99,51 @@ test('available, unset and re-chosen barbers behave as before', async () => {
   assert.equal(open.shows('barber'), 'Any barber');
   await open.save();
   assert.deepEqual(open.sent, [['cut', undefined]]);
+});
+
+/** The guest wants Sam and a cut, in either form. */
+function wantsSam(adding) {
+  const zed = form({}, adding);
+  if (adding) { zed.name('Zed'); zed.pick('service', 'Cut'); zed.pick('barber', 'Sam'); }
+  return zed;
+}
+for (const [where, adding] of [['Change', false], ['Add walk-in', true]]) {
+  const sam = adding ? 'Sam' : 'Sam · Chair 1', lee = adding ? 'Lee' : 'Lee · Chair 2';
+
+  test(`${where}: a new service the requested barber also does keeps them`, async () => {
+    const zed = wantsSam(adding);
+    zed.pick('service', 'Beard');
+    assert.equal(zed.shows('barber'), sam);
+    await zed.save();
+    assert.deepEqual(zed.sent, [['beard', 'sam']]);
+  });
+
+  test(`${where}: passing through a service they do not do, and back, keeps them`, async () => {
+    const zed = wantsSam(adding);
+    zed.pick('service', 'Shave');
+    zed.pick('service', 'Cut');
+    assert.equal(zed.shows('barber'), sam);
+    await zed.save();
+    assert.deepEqual(zed.sent, [['cut', 'sam']]);
+  });
+
+  test(`${where}: a service they do not do is never saved as Any barber unless staff choose it`, async () => {
+    for (const [choice, saved] of [['Any barber', undefined], [lee, 'lee']]) {
+      const zed = wantsSam(adding);
+      zed.pick('service', 'Shave');
+      assert.equal(zed.shows('barber'), 'Sam (unavailable)');
+      assert.match(await zed.save(), /not available for this service\. Choose another barber or Any barber/);
+      assert.deepEqual(zed.sent, []);
+      zed.pick('barber', choice);
+      await zed.save();
+      assert.deepEqual(zed.sent, [['shave', saved]]);
+    }
+  });
+}
+
+test('Add walk-in: the next guest starts with Any barber', async () => {
+  const zed = wantsSam(true);
+  await zed.save();
+  assert.equal(zed.shows('barber'), 'Any barber');
+  assert.equal(zed.shows('service'), 'Decide later');
 });

@@ -28,6 +28,8 @@ export function AddWalkInForm({ services, barbers, onClose }: { services: QueueS
   const [pending, startTransition] = useTransition();
   const service = services.find((item) => item.id === serviceId);
   const barberOptions = useMemo(() => eligibleBarbers(barbers, service), [barbers, service]);
+  // Kept when the service changes. If they do not do the new one, staff see that rather than a silent switch to "Any barber".
+  const barberUnavailable = Boolean(barberId) && !barberOptions.some((item) => item.id === barberId);
 
   const submit = () => {
     setError(null); setStatus(null);
@@ -36,6 +38,7 @@ export function AddWalkInForm({ services, barbers, onClose }: { services: QueueS
     if (phone.trim() && phone.replace(/\D/g, '').length < 7) { setError('Enter a phone number with at least 7 digits, or leave it blank.'); return; }
     if (!Number.isInteger(size) || size < 1 || size > 8) { setError('Party size must be a whole number from 1 to 8.'); return; }
     if (minutes !== null && (!Number.isInteger(minutes) || minutes < 0 || minutes > 480)) { setError('Quoted wait must be a whole number of minutes from 0 to 480, or blank for no estimate.'); return; }
+    if (barberUnavailable) { setError('That barber is not available for this service. Choose another barber or Any barber.'); return; }
     const input = { customerName: name.trim(), phone: phone.trim(), partySize: size, requestedServiceId: serviceId || undefined, requestedBarberId: barberId || undefined, notes: notes.trim(), quotedWaitMinutes: minutes };
     const key = keyFor(input);
     startTransition(async () => {
@@ -60,7 +63,7 @@ export function AddWalkInForm({ services, barbers, onClose }: { services: QueueS
         <div className="grid gap-1"><Label htmlFor={`${id}-party`}>Party size</Label><Input className="rounded-[6px]" id={`${id}-party`} value={partySize} inputMode="numeric" onChange={(event) => setPartySize(event.target.value)} /></div>
         <div className="grid gap-1">
           <Label htmlFor={`${id}-service`}>Service</Label>
-          <select id={`${id}-service`} className={selectClass} value={serviceId} onChange={(event) => { setServiceId(event.target.value); setBarberId(''); }}>
+          <select id={`${id}-service`} className={selectClass} value={serviceId} onChange={(event) => setServiceId(event.target.value)}>
             <option value="">Decide later</option>
             {services.map((item) => <option key={item.id} value={item.id}>{item.name || 'Service'}</option>)}
           </select>
@@ -69,6 +72,7 @@ export function AddWalkInForm({ services, barbers, onClose }: { services: QueueS
           <Label htmlFor={`${id}-barber`}>Barber</Label>
           <select id={`${id}-barber`} className={selectClass} value={barberId} onChange={(event) => setBarberId(event.target.value)}>
             <option value="">Any barber</option>
+            {barberUnavailable && <option value={barberId} disabled>{barbers.find((item) => item.id === barberId)?.displayName || 'Barber'} (unavailable)</option>}
             {barberOptions.map((item) => <option key={item.id} value={item.id}>{item.displayName || 'Barber'}</option>)}
           </select>
         </div>
@@ -124,7 +128,7 @@ export function AssignQueueEntryForm({ queueEntryId, currentServiceId, currentBa
       <div className="grid gap-2 sm:grid-cols-2">
         <div className="grid gap-1">
           <Label htmlFor={`${id}-service`}>Service</Label>
-          <select id={`${id}-service`} className={selectClass} value={serviceId} onChange={(event) => { setServiceId(event.target.value); setBarberId(''); }}>
+          <select id={`${id}-service`} className={selectClass} value={serviceId} onChange={(event) => setServiceId(event.target.value)}>
             <option value="">Choose a service</option>
             {services.map((item) => <option key={item.id} value={item.id}>{item.name || 'Service'}</option>)}
           </select>
@@ -133,7 +137,7 @@ export function AssignQueueEntryForm({ queueEntryId, currentServiceId, currentBa
           <Label htmlFor={`${id}-barber`}>Barber</Label>
           <select id={`${id}-barber`} className={selectClass} value={barberId} onChange={(event) => setBarberId(event.target.value)}>
             <option value="">Any barber</option>
-            {barberUnavailable && <option value={barberId} disabled>{(barberId === currentBarberId && currentBarberName) || 'Barber'} (unavailable)</option>}
+            {barberUnavailable && <option value={barberId} disabled>{barbers.find((item) => item.id === barberId)?.displayName || (barberId === currentBarberId && currentBarberName) || 'Barber'} (unavailable)</option>}
             {barberOptions.map((item) => <option key={item.id} value={item.id}>{item.displayName || 'Barber'}{item.chairNumber ? ` · Chair ${item.chairNumber}` : ''}</option>)}
           </select>
         </div>
