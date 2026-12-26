@@ -183,6 +183,7 @@ export function QueuePageClient({ data, breadcrumbs }: { data: QueueProjectionDa
                 queueEntryId={entry.id}
                 currentServiceId={entry.requestedService?.id}
                 currentBarberId={entry.requestedBarber?.id}
+                currentBarberName={entry.requestedBarber?.displayName}
                 services={services}
                 barbers={barbers}
                 onClose={() => setAssigningId(null)}

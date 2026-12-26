@@ -86,7 +86,7 @@ export function AddWalkInForm({ services, barbers, onClose }: { services: QueueS
   );
 }
 
-export function AssignQueueEntryForm({ queueEntryId, currentServiceId, currentBarberId, services, barbers, onClose }: { queueEntryId: string; currentServiceId?: string | null; currentBarberId?: string | null; services: QueueServiceOption[]; barbers: QueueBarberOption[]; onClose: () => void }) {
+export function AssignQueueEntryForm({ queueEntryId, currentServiceId, currentBarberId, currentBarberName, services, barbers, onClose }: { queueEntryId: string; currentServiceId?: string | null; currentBarberId?: string | null; currentBarberName?: string | null; services: QueueServiceOption[]; barbers: QueueBarberOption[]; onClose: () => void }) {
   const id = useId();
   const { keyFor, settle } = useCommandKey(`staff-queue-assign:${queueEntryId}`);
   const [serviceId, setServiceId] = useState(currentServiceId || '');
@@ -97,10 +97,13 @@ export function AssignQueueEntryForm({ queueEntryId, currentServiceId, currentBa
   const service = services.find((item) => item.id === serviceId);
   const barberOptions = useMemo(() => eligibleBarbers(barbers, service), [barbers, service]);
 
+  // The guest's barber may since have stopped taking bookings or this service. Show that, so "Any barber" is only ever a choice.
+  const barberUnavailable = Boolean(barberId) && !barberOptions.some((item) => item.id === barberId);
+
   const submit = () => {
     setError(null); setStatus(null);
     if (!serviceId) { setError('Choose a service.'); return; }
-    if (barberId && !barberOptions.some((item) => item.id === barberId)) { setError('That barber does not provide this service.'); return; }
+    if (barberUnavailable) { setError('That barber is not available for this service. Choose another barber or Any barber.'); return; }
     const input = { queueEntryId, requestedServiceId: serviceId, requestedBarberId: barberId || undefined };
     const key = keyFor(input);
     startTransition(async () => {
@@ -129,6 +132,7 @@ export function AssignQueueEntryForm({ queueEntryId, currentServiceId, currentBa
           <Label htmlFor={`${id}-barber`}>Barber</Label>
           <select id={`${id}-barber`} className={selectClass} value={barberId} onChange={(event) => setBarberId(event.target.value)}>
             <option value="">Any barber</option>
+            {barberUnavailable && <option value={barberId} disabled>{(barberId === currentBarberId && currentBarberName) || 'Barber'} (unavailable)</option>}
             {barberOptions.map((item) => <option key={item.id} value={item.id}>{item.displayName || 'Barber'}{item.chairNumber ? ` · Chair ${item.chairNumber}` : ''}</option>)}
           </select>
         </div>
