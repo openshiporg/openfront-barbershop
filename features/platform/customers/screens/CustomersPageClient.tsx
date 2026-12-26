@@ -114,6 +114,8 @@ export function CustomersPageClient({ data, search, planSearch, initialCustomerI
   const { customers, timeZone, page, pageSize, total } = data;
   // Never fall back to another customer when the selection disappears.
   const selected = customers.find((customer) => customer.id === selectedId) || null;
+  const pages = Math.ceil(total / pageSize);
+  const pastEnd = total > 0 && page > pages;
   const firstIndex = total === 0 ? 0 : (page - 1) * pageSize + 1;
   const lastIndex = Math.min(total, (page - 1) * pageSize + (customers.length - (data.requestedCustomerId ? 1 : 0)));
 
@@ -129,7 +131,7 @@ export function CustomersPageClient({ data, search, planSearch, initialCustomerI
 
       <div className="grid min-w-0 grid-cols-1 items-start gap-8 xl:grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)]">
         <section aria-labelledby="customer-directory-heading" className="min-w-0 space-y-3">
-          <h2 id="customer-directory-heading" className="text-sm font-semibold">{search ? 'Matches' : 'Customers'}<span className="ml-2 text-xs font-normal tabular-nums text-muted-foreground">{total ? `${firstIndex}–${lastIndex} of ${total}` : '0'}</span></h2>
+          <h2 id="customer-directory-heading" className="text-sm font-semibold">{search ? 'Matches' : 'Customers'}<span className="ml-2 text-xs font-normal tabular-nums text-muted-foreground">{total && !pastEnd ? `${firstIndex}–${lastIndex} of ${total}` : total}</span></h2>
           <div className="relative overflow-hidden rounded-[6px] border bg-background">
             <div aria-hidden="true" className="hidden h-9 grid-cols-[minmax(0,1fr)_7rem_6.5rem] items-center gap-3 border-b bg-muted/40 px-3 text-xs font-medium text-muted-foreground sm:grid">
               <span>Customer</span><span>Status</span><span className="text-right">Last visit</span>
@@ -156,14 +158,24 @@ export function CustomersPageClient({ data, search, planSearch, initialCustomerI
                   </li>
                 );
               })}
-              {!customers.length && (
+              {pastEnd && (
+                <li className="px-3 py-6 text-sm text-muted-foreground">
+                  This page is no longer available.{' '}
+                  <Link className="font-medium text-foreground underline underline-offset-4" href={pageHref(search, pages, planSearch)}>
+                    {search ? 'Back to matches' : 'Back to customers'}
+                  </Link>
+                </li>
+              )}
+              {!customers.length && !pastEnd && (
                 <li className="px-3 py-6 text-sm text-muted-foreground">
                   {search ? <>No customers match “{search}”.</> : <>No customers yet.</>} <Link className="font-medium text-foreground underline underline-offset-4" href="/dashboard/platform/customers/new">Add a customer</Link>
                 </li>
               )}
             </ul>
           </div>
-          <Pager label="Customer pages" page={page} pages={Math.ceil(total / pageSize)} prev={page > 1 ? pageHref(search, page - 1, planSearch) : null} next={page * pageSize < total ? pageHref(search, page + 1, planSearch) : null} />
+          {!pastEnd && (
+            <Pager label="Customer pages" page={page} pages={pages} prev={page > 1 ? pageHref(search, page - 1, planSearch) : null} next={page * pageSize < total ? pageHref(search, page + 1, planSearch) : null} />
+          )}
         </section>
 
         <section id="customer-detail" aria-label={selected ? `Customer details: ${fullName(selected)}` : 'Customer details'} className="min-w-0">
