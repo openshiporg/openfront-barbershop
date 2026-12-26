@@ -20,6 +20,7 @@ function desk(...guests) {
   const remember = (make, deps) => { const slot = slots[index++] ??= {}; if (changed(slot.deps, deps)) Object.assign(slot, { deps, value: make() }); return slot.value; };
   const react = {
     Fragment: 'fragment', useMemo: remember, useCallback: (run, deps) => remember(() => run, deps),
+    useRef: (value) => slots[index++] ??= { current: value },
     useState(initial) {
       const slot = slots[index++] ??= { value: typeof initial === 'function' ? initial() : initial };
       return [slot.value, (next) => { slot.value = typeof next === 'function' ? next(slot.value) : next; stale = true; }];

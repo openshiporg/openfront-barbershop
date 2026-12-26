@@ -20,7 +20,7 @@ function desk(href = '/dashboard/platform/queue') {
   const jsx = (type, props, key) => ({ type, props, key });
   const ports = {
     react: {
-      Fragment: 'fragment', useMemo: (make) => make(), useTransition: () => [false, (run) => run()],
+      Fragment: 'fragment', useMemo: (make) => make(), useTransition: () => [false, (run) => run()], useRef: (value) => slots[index++] ??= { current: value }, useEffect() {},
       useState(initial) { const slot = slots[index++] ??= { value: initial }; return [slot.value, (next) => { slot.value = typeof next === 'function' ? next(slot.value) : next; }]; },
     },
     'react/jsx-runtime': { jsx, jsxs: jsx, Fragment: 'fragment' }, 'next/link': { __esModule: true, default: 'link' }, 'next/form': { __esModule: true, default: 'app-form' },

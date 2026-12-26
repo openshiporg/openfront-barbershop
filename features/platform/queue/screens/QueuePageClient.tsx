@@ -1,6 +1,6 @@
 'use client';
 
-import { Fragment, useMemo, useState, useTransition } from 'react';
+import { Fragment, useEffect, useMemo, useRef, useState, useTransition } from 'react';
 import Form from 'next/form';
 import Link from 'next/link';
 import { Plus, RefreshCw, Search, X } from 'lucide-react';
@@ -66,8 +66,31 @@ export function QueuePageClient({ data, breadcrumbs }: { data: QueueProjectionDa
   const live = useLiveRefresh({ paused: pending || adding || Boolean(editingId) });
   const seated = useMemo(() => activeEntries.filter((entry) => entry.status === 'in_chair'), [activeEntries]);
 
-  const run = (command: () => Promise<QueueActionResult>, feedback: (result: QueueActionResult) => string, interruptedMessage: string) => {
+  // An action disables the button just pressed, then may remove it or its row, and each drops keyboard focus.
+  const acted = useRef<{ id: string; button: HTMLElement; order: string[]; preventScroll: boolean } | null>(null);
+  const keepPlace = (id: string) => {
+    const button = document.activeElement as HTMLElement | null;
+    // A mouse click need not focus the button, and must not scroll the page after a guest who moves.
+    acted.current = button?.closest('tr')?.id === `queue-row-${id}` ? { id, button, order: [...line, ...seated].map((entry) => entry.id), preventScroll: !button.matches(':focus-visible') } : null;
+  };
+  // Give it back to that button, else the guest's row, else the nearest guest. A row, not another button, so pressing Enter again does nothing.
+  useEffect(() => {
+    if (pending || !acted.current) return;
+    const { id, button, order, preventScroll } = acted.current;
+    const active = document.activeElement;
+    if (active && active !== document.body) {
+      if (active.closest('tr')?.id !== `queue-row-${id}`) acted.current = null;
+      return;
+    }
+    const at = order.indexOf(id);
+    const row = [id, ...order.slice(at + 1), ...order.slice(0, at).reverse()].map((guest) => document.getElementById(`queue-row-${guest}`)).find(Boolean);
+    const target = button.isConnected ? button : row || document.getElementById('queue-line');
+    target?.focus({ preventScroll });
+  }, [activeEntries, pending]);
+
+  const run = (id: string, command: () => Promise<QueueActionResult>, feedback: (result: QueueActionResult) => string, interruptedMessage: string) => {
     setMessage(null);
+    keepPlace(id);
     startTransition(async () => {
       try {
         const result = await command();
@@ -77,8 +100,8 @@ export function QueuePageClient({ data, breadcrumbs }: { data: QueueProjectionDa
       }
     });
   };
-  const updateStatus = (id: string, status: QueueStatus) => run(() => updateQueueEntryStatus(id, status), (result) => queueStatusFeedback(result, id, status), interruptedQueueStatusMessage);
-  const convertToAppointment = (entry: QueueEntry) => run(() => createAppointmentFromQueue(entry), (result) => queueSeatFeedback(result, entry.id), interruptedQueueSeatMessage);
+  const updateStatus = (id: string, status: QueueStatus) => run(id, () => updateQueueEntryStatus(id, status), (result) => queueStatusFeedback(result, id, status), interruptedQueueStatusMessage);
+  const convertToAppointment = (entry: QueueEntry) => run(entry.id, () => createAppointmentFromQueue(entry), (result) => queueSeatFeedback(result, entry.id), interruptedQueueSeatMessage);
 
   const totalPages = Math.max(1, Math.ceil(data.activeMatching / data.pageSize));
   // Guests leave while a later page is open, so the page being shown may no longer exist.
@@ -139,7 +162,13 @@ export function QueuePageClient({ data, breadcrumbs }: { data: QueueProjectionDa
     const barber = barberOf(entry);
     return (
       <Fragment key={entry.id}>
-        <tr className={cn(stack.row, next && 'bg-muted/40')}>
+        <tr
+          id={`queue-row-${entry.id}`}
+          tabIndex={-1}
+          // Moving on by choice ends it. A button disabled or removed by the action has not been left.
+          onBlur={(event) => { if (event.target.isConnected && !event.target.matches(':disabled') && document.activeElement !== event.target) acted.current = null; }}
+          className={cn(stack.row, next && 'bg-muted/40', 'focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring')}
+        >
           <td className={cn(stack.td, 'w-12 tabular-nums', stack.wide)}>
             {position ? <span className={cn('text-sm', next ? 'font-semibold' : 'text-muted-foreground')}>{position}</span> : <span className="text-muted-foreground">·</span>}
           </td>
@@ -217,7 +246,7 @@ export function QueuePageClient({ data, breadcrumbs }: { data: QueueProjectionDa
 
         <section aria-labelledby="queue-line" className="min-w-0 space-y-3">
           <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-            <h2 id="queue-line" className="text-sm font-semibold">
+            <h2 id="queue-line" tabIndex={-1} className="text-sm font-semibold">
               Line
               <span className="ml-2 text-xs font-normal tabular-nums text-muted-foreground" role="status">
                 {data.activeMatching ? `${pastEnd ? '' : `${firstShown}–${lastShown} of `}${data.activeMatching}${data.search ? ' matching' : ''}` : '0'}
