@@ -55,12 +55,14 @@ export function QueuePageClient({ data, breadcrumbs }: { data: QueueProjectionDa
   const [message, setMessage] = useState<{ tone: 'status' | 'alert'; text: string } | null>(null);
   const [adding, setAdding] = useState(false);
   const [assigningId, setAssigningId] = useState<string | null>(null);
-  const live = useLiveRefresh({ paused: pending || adding || Boolean(assigningId) });
 
   // Waiting order: earliest check-in first. In-chair guests follow the line.
   const line = useMemo(() => activeEntries
     .filter((entry) => entry.status === 'waiting' || entry.status === 'texted')
     .sort((a, b) => (a.checkedInAt || '').localeCompare(b.checkedInAt || '')), [activeEntries]);
+  // Only a guest still waiting in this view can be edited; once they leave, are seated or are paged away, the form closes and live refresh resumes.
+  const editingId = line.some((entry) => entry.id === assigningId) ? assigningId : null;
+  const live = useLiveRefresh({ paused: pending || adding || Boolean(editingId) });
   const seated = useMemo(() => activeEntries.filter((entry) => entry.status === 'in_chair'), [activeEntries]);
 
   const run = (command: () => Promise<QueueActionResult>, feedback: (result: QueueActionResult) => string, interruptedMessage: string) => {
@@ -164,7 +166,7 @@ export function QueuePageClient({ data, breadcrumbs }: { data: QueueProjectionDa
               {inChair && entry.appointment?.id && <PillLink size="sm" variant="primary" href={`/dashboard/platform/pos?appointment=${encodeURIComponent(entry.appointment.id)}`}>Checkout</PillLink>}
               {status === 'waiting' && <Pill size="sm" disabled={pending} onClick={() => updateStatus(entry.id, 'texted')}>Contacted</Pill>}
               {!inChair && (
-                <Pill size="sm" aria-expanded={assigningId === entry.id} onClick={() => setAssigningId(assigningId === entry.id ? null : entry.id)}>
+                <Pill size="sm" aria-expanded={editingId === entry.id} onClick={() => setAssigningId(editingId === entry.id ? null : entry.id)}>
                   {entry.requestedService?.id ? 'Change' : 'Choose service'}
                 </Pill>
               )}
@@ -174,7 +176,7 @@ export function QueuePageClient({ data, breadcrumbs }: { data: QueueProjectionDa
             {!inChair && !entry.requestedService?.id && <p className="mt-1 text-xs text-muted-foreground">Service needed to seat</p>}
           </td>
         </tr>
-        {assigningId === entry.id && (
+        {editingId === entry.id && (
           <tr className="max-md:block">
             <td colSpan={6} className="border-b bg-muted/30 px-3 pb-3 max-md:block">
               <AssignQueueEntryForm
