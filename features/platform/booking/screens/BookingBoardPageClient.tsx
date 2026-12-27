@@ -123,7 +123,11 @@ export function BookingBoardPageClient({ data, breadcrumbs }: { data: BookingPro
   const [message, setMessage] = useState<{ tone: 'status' | 'alert'; text: string } | null>(null);
   const [showBooking, setShowBooking] = useState(false);
   const [changingId, setChangingId] = useState<string | null>(null);
-  const live = useLiveRefresh({ paused: pending || showBooking || Boolean(changingId) });
+  // Opening another form, or closing this one, would hide how the save ended.
+  const [savingChange, setSavingChange] = useState(false);
+  // A visit moved to another day, cancelled or checked in has no form left to close, so it must not keep refresh paused.
+  const editingId = appointments.some((appointment) => appointment.id === changingId && hasStatus(changeableStatuses, appointment.status)) ? changingId : null;
+  const live = useLiveRefresh({ paused: pending || showBooking || savingChange || Boolean(editingId) });
   const specialistsByService = useMemo(() => new Map(services.map((service) => [service.id, service.specialistIds])), [services]);
   const ordered = useMemo(() => [...appointments].sort((a, b) => (a.startsAt || '').localeCompare(b.startsAt || '')), [appointments]);
 
@@ -278,13 +282,13 @@ export function BookingBoardPageClient({ data, breadcrumbs }: { data: BookingPro
                 {status === 'in_chair' && <PillLink size="sm" variant="primary" href={`/dashboard/platform/pos?appointment=${encodeURIComponent(appointment.id)}`}>Checkout</PillLink>}
                 {!closedVisit && status !== 'in_chair' && started && <Pill size="sm" variant="flat" disabled={pending} onClick={() => markNoShow(appointment.id)}>No-show</Pill>}
                 {!closedVisit && hasStatus(changeableStatuses, status) && (
-                  <Pill size="sm" aria-expanded={changingId === appointment.id} onClick={() => { setMessage(null); setChangingId(changingId === appointment.id ? null : appointment.id); }}>Change</Pill>
+                  <Pill size="sm" aria-expanded={editingId === appointment.id} disabled={savingChange} onClick={() => { setMessage(null); setChangingId(editingId === appointment.id ? null : appointment.id); }}>Change</Pill>
                 )}
               </div>
             )}
           </td>
         </tr>
-        {changingId === appointment.id && (
+        {editingId === appointment.id && (
           <tr className="max-md:block">
             <td colSpan={7} className="border-b bg-muted/30 px-3 pb-3 max-md:block">
               <AppointmentChangeForm
@@ -294,6 +298,9 @@ export function BookingBoardPageClient({ data, breadcrumbs }: { data: BookingPro
                 barbers={barbers}
                 specialistIds={appointment.service?.id ? specialistsByService.get(appointment.service.id) : undefined}
                 timeZone={timeZone}
+                onSaving={setSavingChange}
+                onSaved={(text) => { setChangingId(null); setMessage({ tone: 'status', text: `${customerName(appointment.customer)}: ${text}` }); }}
+                onUnseen={(text) => setMessage({ tone: 'alert', text: `${customerName(appointment.customer)}: ${text}` })}
                 onClose={() => setChangingId(null)}
               />
             </td>
