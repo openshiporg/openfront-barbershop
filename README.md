@@ -71,7 +71,7 @@ Public pages include `/services`, `/barbers`, `/book`, `/queue`, `/appointment`,
 Check barber availability, create bookings, manage appointment changes, and seat walk-in queue entries. Staff can track service progress, waivers, waitlists, and no-shows.
 
 ### Shop Checkout
-Record services and retail sales, cash refunds, package use, tips, commissions, and reconciliation. The registered payment adapter is manual, for payment in person; it does not process online card payments.
+Record services and retail sales, cash refunds, package use, tips, commissions, and reconciliation. Staff can record payment collected in person. For services that require a deposit, customers can pay online through Stripe Checkout when the shop has enabled it.
 
 ### Staff & Inventory
 Maintain barber schedules, exceptions, shifts, chairs, practitioner credentials, products, suppliers, and inventory lots. Shop memberships determine the active operating context.
@@ -165,7 +165,7 @@ The [model registry](features/keystone/models/index.ts) and [Prisma schema](sche
 Use a disposable development database for migration generation. Review the script before running it against any existing data.
 
 ### Payment Integration
-The [payment registry](features/integrations/payment/index.ts) exposes only the manual offline adapter. Staff record collection at checkout; public settlement and processor capture are not enabled.
+The [payment registry](features/integrations/payment/index.ts) includes manual and Stripe adapters. For [online deposits](features/keystone/mutations/publicDeposits.ts), configure Stripe on the server and install `pp_stripe` for the shop. Without that setup, the [booking page](features/storefront/screens/BookingPage.tsx) excludes deposit-required services from online booking. A booking request is not proof of payment: the server checks the deposit with Stripe before marking it paid.
 
 ## Documentation
 
