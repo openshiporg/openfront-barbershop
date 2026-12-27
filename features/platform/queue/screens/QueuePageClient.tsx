@@ -75,6 +75,8 @@ export function QueuePageClient({ data: loaded, breadcrumbs }: { data: QueueProj
   const [pending, startTransition] = useTransition();
   const [message, setMessage] = useState<{ tone: 'status' | 'alert'; text: string } | null>(null);
   const [adding, setAdding] = useState(false);
+  // Closing the form mid-save would hide a refusal and lose the guest's details.
+  const [savingWalkIn, setSavingWalkIn] = useState(false);
   const [assigningId, setAssigningId] = useState<string | null>(null);
 
   // Waiting order: earliest check-in first. In-chair guests follow the line.
@@ -177,7 +179,7 @@ export function QueuePageClient({ data: loaded, breadcrumbs }: { data: QueueProj
         <Track>
           <Pill className="relative" onClick={live.refresh} disabled={live.refreshing} aria-label="Refresh queue"><RefreshCw className={cn(live.refreshing && 'animate-spin')} /><span className="max-sm:sr-only">{live.refreshing ? 'Refreshing' : 'Refresh'}</span></Pill>
           <PillLink href="/dashboard/platform/booking">Booking board</PillLink>
-          <Pill variant="primary" onClick={() => setAdding((value) => !value)} aria-expanded={adding} aria-controls="add-walk-in">{adding ? <><X />Close</> : <><Plus />Add walk-in</>}</Pill>
+          <Pill variant="primary" disabled={savingWalkIn} onClick={() => setAdding((value) => !value)} aria-expanded={adding} aria-controls="add-walk-in">{adding ? <><X />Close</> : <><Plus />Add walk-in</>}</Pill>
         </Track>
       )}
     />
@@ -267,7 +269,7 @@ export function QueuePageClient({ data: loaded, breadcrumbs }: { data: QueueProj
       <div className="flex min-w-0 flex-col gap-6 px-4 pb-24 md:px-6">
         {adding && (
           <Section id="add-walk-in" title="Add walk-in" className="rounded-[6px] border p-4">
-            <AddWalkInForm services={services} barbers={barbers} onClose={() => setAdding(false)} />
+            <AddWalkInForm services={services} barbers={barbers} onSaving={setSavingWalkIn} onClose={() => setAdding(false)} />
           </Section>
         )}
 

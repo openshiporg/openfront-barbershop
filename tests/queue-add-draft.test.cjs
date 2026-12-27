@@ -20,7 +20,7 @@ const nodes = (node, locked = false) => {
 };
 
 function form() {
-  const slots = [], sent = [], stored = new Map();
+  const slots = [], sent = [], saving = [], stored = new Map();
   let index = 0, answer;
   const jsx = (type, props) => ({ type, props });
   const react = {
@@ -37,10 +37,10 @@ function form() {
     '../actions/queue': { createStaffQueueEntryAction: (input, key) => { sent.push({ name: input.customerName, phone: input.phone, wait: input.quotedWaitMinutes, key }); return new Promise((resolve, reject) => { answer = { resolve, reject }; }); } },
   };
   Function('exports', 'require', source('queue/components/QueueForms.tsx'))(out, (id) => ports[id]);
-  const view = () => { index = 0; return nodes(out.AddWalkInForm({ services: [{ id: 'cut', name: 'Cut', specialistIds: [] }], barbers: [{ id: 'sam', displayName: 'Sam' }], onClose() {} })); };
+  const view = () => { index = 0; return nodes(out.AddWalkInForm({ services: [{ id: 'cut', name: 'Cut', specialistIds: [] }], barbers: [{ id: 'sam', displayName: 'Sam' }], onSaving: (value) => saving.push(value), onClose() {} })); };
   const field = (name) => view().find((node) => node.props.id === `id-${name}` && node.type !== 'label');
   return {
-    sent,
+    sent, saving,
     /** Types as a person can: a locked field takes nothing. Returns whether it was accepted. */
     type(name, value) { const own = field(name); if (own.locked) return false; own.props.onChange({ target: { value } }); return true; },
     value: (name) => field(name).props.value,
@@ -154,4 +154,17 @@ test('a refused, interrupted or invalid entry keeps its quote for the retry', as
   assert.match(desk.says(), /0 to 480/);
   assert.equal(desk.value('wait'), '999');
   assert.deepEqual(desk.sent, []);
+});
+
+test('the page is told while a guest is being saved, however it ends, and not for an entry that was never sent', async () => {
+  for (const result of [ADDED, { success: false, error: 'Walk-ins are closed.' }, new Error('offline')]) {
+    const desk = form();
+    desk.add();
+    assert.deepEqual(desk.saving, []);
+    desk.type('name', 'Ann');
+    desk.add();
+    assert.deepEqual(desk.saving, [true]);
+    await desk.finish(result);
+    assert.deepEqual(desk.saving, [true, false]);
+  }
 });

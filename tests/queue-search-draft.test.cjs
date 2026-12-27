@@ -44,6 +44,9 @@ function desk(href = '/dashboard/platform/queue') {
   go(href, { keep: false });
   return {
     openWalkIn() { view().find((node) => node.type === 'button' && /Add walk-in/.test(text(node))).props.onClick(); },
+    /** The header's Add walk-in / Close button. As in a browser, a disabled one does nothing. */
+    toggle() { const { props } = view().find((node) => node.type === 'button' && node.props['aria-controls'] === 'add-walk-in'); if (!props.disabled) props.onClick(); },
+    saving(value) { view().find((node) => node.type === 'walk-in-form').props.onSaving(value); },
     walkIn: () => view().some((node) => node.type === 'walk-in-form'),
     /** What the box reads: typed text stays until React is given a different box. */
     box() { const { key, props } = input(); return box.text !== undefined && box.key === key ? box.text : props.defaultValue; },
@@ -86,4 +89,17 @@ test('searching from a later page starts at the first, and an empty search shows
   page.search('');
   assert.deepEqual(page.line(), ['Ann', 'Zed']);
   assert.equal(page.walkIn(), false);
+});
+
+test('the header cannot close a walk-in while it is being saved, so a refusal is seen and the details kept', () => {
+  const page = desk();
+  page.toggle();
+  page.saving(true);
+  page.toggle();
+  assert.equal(page.walkIn(), true);
+  page.saving(false);
+  page.toggle();
+  assert.equal(page.walkIn(), false);
+  page.toggle();
+  assert.equal(page.walkIn(), true);
 });

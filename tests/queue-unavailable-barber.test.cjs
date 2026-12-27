@@ -35,7 +35,7 @@ function form(props, adding = false) {
   };
   const out = {};
   Function('exports', 'require', outputText)(out, (id) => ports[id]);
-  const view = () => { index = 0; return nodes((adding ? out.AddWalkInForm : out.AssignQueueEntryForm)({ queueEntryId: 'zed', currentServiceId: 'cut', currentBarberId: 'sam', currentBarberName: 'Sam', services: [CUT, SHAVE, BEARD], barbers: [SAM, LEE], onClose() {}, ...props })); };
+  const view = () => { index = 0; return nodes((adding ? out.AddWalkInForm : out.AssignQueueEntryForm)({ queueEntryId: 'zed', currentServiceId: 'cut', currentBarberId: 'sam', currentBarberName: 'Sam', services: [CUT, SHAVE, BEARD], barbers: [SAM, LEE], onSaving() {}, onClose() {}, ...props })); };
   const select = (name) => view().find((node) => node.type === 'select' && node.props.id === `id-${name}`);
   const options = (name) => nodes(select(name)).filter((node) => node.type === 'option');
   return {

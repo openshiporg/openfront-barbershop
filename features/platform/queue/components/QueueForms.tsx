@@ -13,7 +13,7 @@ function eligibleBarbers(barbers: QueueBarberOption[], service?: QueueServiceOpt
   return barbers.filter((barber) => !service?.specialistIds.length || service.specialistIds.includes(barber.id));
 }
 
-export function AddWalkInForm({ services, barbers, onClose }: { services: QueueServiceOption[]; barbers: QueueBarberOption[]; onClose: () => void }) {
+export function AddWalkInForm({ services, barbers, onSaving, onClose }: { services: QueueServiceOption[]; barbers: QueueBarberOption[]; onSaving: (saving: boolean) => void; onClose: () => void }) {
   const id = useId();
   const { keyFor, settle } = useCommandKey('staff-queue-add');
   const [name, setName] = useState('');
@@ -41,6 +41,7 @@ export function AddWalkInForm({ services, barbers, onClose }: { services: QueueS
     if (barberUnavailable) { setError('That barber is not available for this service. Choose another barber or Any barber.'); return; }
     const input = { customerName: name.trim(), phone: phone.trim(), partySize: size, requestedServiceId: serviceId || undefined, requestedBarberId: barberId || undefined, notes: notes.trim(), quotedWaitMinutes: minutes };
     const key = keyFor(input);
+    onSaving(true);
     startTransition(async () => {
       try {
         const result = await createStaffQueueEntryAction(input, key);
@@ -50,6 +51,8 @@ export function AddWalkInForm({ services, barbers, onClose }: { services: QueueS
         setName(''); setPhone(''); setPartySize('1'); setWait(''); setNotes(''); setServiceId(''); setBarberId('');
       } catch {
         setError('Connection interrupted. The guest may have been added. Submit again without changes to check; it will not create a duplicate.');
+      } finally {
+        onSaving(false);
       }
     });
   };
