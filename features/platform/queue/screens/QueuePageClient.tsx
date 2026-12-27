@@ -158,7 +158,8 @@ export function QueuePageClient({ data: loaded, breadcrumbs }: { data: QueueProj
   // Shop-wide, so only the unfiltered first page can tell.
   const longest = !ranked ? null : line.reduce<string | null>((oldest, entry) => (!entry.checkedInAt ? oldest : !oldest || entry.checkedInAt < oldest ? entry.checkedInAt : oldest), null);
 
-  // Search and paging can leave a seated guest out of this view; then an empty chair is not known to be free.
+  // Only walk-ins are loaded here. A booked guest can be in any of these chairs, so none is ever called free.
+  // Search and paging can also leave a seated walk-in out of this view.
   const allSeatedShown = seated.length >= (counts.in_chair || 0);
   // One cell per barber; a chair shows the walk-in seated with that barber.
   const chairs: ChairCell[] = barbers.map((barber) => {
@@ -171,11 +172,11 @@ export function QueuePageClient({ data: loaded, breadcrumbs }: { data: QueueProj
         since: since ? `since ${clock(since, data.timeZone)} · ${sinceLabel(since, live.now)}` : null,
       };
     }
-    // A free chair says who it is waiting for: the first guest in line who asked for this barber.
+    // Otherwise say who is waiting for this barber: the first guest in line who asked for them.
     const nextUp = ranked ? line.find((entry) => entry.requestedBarber?.id === barber.id) : undefined;
     return {
-      id: barber.id, barber: barber.displayName || 'Barber', chair: barber.chairNumber, tone: 'off', occupant: allSeatedShown ? 'Free' : 'May be occupied',
-      detail: nextUp ? `Next up ${nextUp.customerName || 'Guest'}` : allSeatedShown ? 'No walk-in seated' : data.search ? 'Clear search to check' : 'Check other pages',
+      id: barber.id, barber: barber.displayName || 'Barber', chair: barber.chairNumber, tone: 'off', occupant: allSeatedShown ? 'No walk-in seated' : 'May be occupied',
+      detail: nextUp ? `Next up ${nextUp.customerName || 'Guest'}` : allSeatedShown ? 'Bookings not shown' : data.search ? 'Clear search for walk-ins' : 'Walk-ins on other pages',
     };
   });
 

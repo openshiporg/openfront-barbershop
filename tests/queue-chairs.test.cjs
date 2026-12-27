@@ -1,5 +1,5 @@
-// The queue screen receives every barber but only the guests that match the search and page. A chair whose guest is out of
-// view must not read as free. Renders the real screen and chair strip; actions, forms and live refresh are stand-ins.
+// The queue screen receives every barber, no bookings, and only the walk-ins that match the search and page. A chair must
+// not read as free when its walk-in is out of view, or at all, since a booked guest may be in it. Renders the real screen and chair strip; actions, forms and live refresh are stand-ins.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -60,12 +60,12 @@ function screen(everyone, { search = '', page = 1, pageSize = 100 } = {}) {
 
 test('searching for a waiting guest does not show an occupied chair as free or put that guest next', () => {
   const found = screen([ben, ann, zed], { search: 'Zed' });
-  assert.deepEqual(found.sam, ['May be occupied', 'Clear search to check']);
-  assert.deepEqual(found.lee, ['May be occupied', 'Clear search to check']);
+  assert.deepEqual(found.sam, ['May be occupied', 'Clear search for walk-ins']);
+  assert.deepEqual(found.lee, ['May be occupied', 'Clear search for walk-ins']);
 });
 
 test('a later page does not show an occupied chair as free or name a guest as next', () => {
-  assert.deepEqual(screen([ben, ann, zed], { page: 2, pageSize: 2 }).sam, ['May be occupied', 'Check other pages']);
+  assert.deepEqual(screen([ben, ann, zed], { page: 2, pageSize: 2 }).sam, ['May be occupied', 'Walk-ins on other pages']);
 });
 
 test('page one keeps the true next guest while the seated guest is on another page', () => {
@@ -73,18 +73,18 @@ test('page one keeps the true next guest while the seated guest is on another pa
   assert.deepEqual(screen([ann, zed, late], { pageSize: 2 }).sam, ['May be occupied', 'Next up Ann']);
 });
 
-test('chairs still read as free when no seated guest is out of view', () => {
-  assert.deepEqual(screen([ann, zed], { search: 'Zed' }).sam, ['Free', 'No walk-in seated']);
-  assert.deepEqual(screen([ben, ann, zed], { search: 'Ben' }).lee, ['Free', 'No walk-in seated']);
-  assert.deepEqual(screen([ben, ann, zed], { pageSize: 2 }).lee, ['Free', 'No walk-in seated']);
+test('chairs say no walk-in is seated when no seated walk-in is out of view', () => {
+  assert.deepEqual(screen([ann, zed], { search: 'Zed' }).sam, ['No walk-in seated', 'Bookings not shown']);
+  assert.deepEqual(screen([ben, ann, zed], { search: 'Ben' }).lee, ['No walk-in seated', 'Bookings not shown']);
+  assert.deepEqual(screen([ben, ann, zed], { pageSize: 2 }).lee, ['No walk-in seated', 'Bookings not shown']);
 });
 
 test('the whole queue is unchanged: seated guest, earliest next guest and empty shop', () => {
   const busy = screen([ben, zed, ann]);
   assert.equal(busy.sam[0], 'Ben');
-  assert.deepEqual(busy.lee, ['Free', 'No walk-in seated']);
-  assert.deepEqual(screen([zed, ann]).sam, ['Free', 'Next up Ann']);
-  assert.deepEqual(screen([]).sam, ['Free', 'No walk-in seated']);
+  assert.deepEqual(busy.lee, ['No walk-in seated', 'Bookings not shown']);
+  assert.deepEqual(screen([zed, ann]).sam, ['No walk-in seated', 'Next up Ann']);
+  assert.deepEqual(screen([]).sam, ['No walk-in seated', 'Bookings not shown']);
 });
 
 test('a seated guest found by search still fills the chair', () => {
@@ -97,5 +97,14 @@ test('the shop-wide longest wait is not taken from a search or later page', () =
     const { text } = screen([ann, zed], view);
     assert.match(text, /2 in line/);
     assert.doesNotMatch(text, /longest wait/);
+  }
+});
+
+test('no view calls a chair free, because bookings are never part of it', () => {
+  for (const everyone of [[], [ann], [ben], [ben, ann, zed]]) {
+    for (const view of [{}, { search: 'Zed' }, { search: 'Nobody' }, { page: 2, pageSize: 2 }, { page: 9 }]) {
+      const { sam: first, lee: second } = screen(everyone, view);
+      for (const [occupant] of [first, second]) assert.match(occupant, /^(Ben|No walk-in seated|May be occupied)$/);
+    }
   }
 });
