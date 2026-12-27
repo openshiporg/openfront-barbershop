@@ -110,6 +110,13 @@ export function QueuePageClient({ data: loaded, breadcrumbs }: { data: QueueProj
     target?.focus({ preventScroll });
   }, [activeEntries, pending]);
 
+  // A form's own Close goes away with it. Keyboard focus inside the form returns to the button that opened it; focus anywhere else is left alone.
+  const returnFocus = (formId: string, openerId: string) => {
+    const active = document.activeElement;
+    if (!active || !document.getElementById(formId)?.closest('tr, section')?.contains(active)) return;
+    document.getElementById(openerId)?.focus({ preventScroll: !active.matches(':focus-visible') });
+  };
+
   // A refused or interrupted action often means the list is out of date, and an open form pauses live refresh. This only reads.
   // Not a page refresh: if that failed too, it would replace the page and lose a walk-in still being typed.
   const rereadQueue = async () => {
@@ -179,7 +186,7 @@ export function QueuePageClient({ data: loaded, breadcrumbs }: { data: QueueProj
         <Track>
           <Pill className="relative" onClick={live.refresh} disabled={live.refreshing} aria-label="Refresh queue"><RefreshCw className={cn(live.refreshing && 'animate-spin')} /><span className="max-sm:sr-only">{live.refreshing ? 'Refreshing' : 'Refresh'}</span></Pill>
           <PillLink href="/dashboard/platform/booking">Booking board</PillLink>
-          <Pill variant="primary" disabled={savingWalkIn} onClick={() => setAdding((value) => !value)} aria-expanded={adding} aria-controls="add-walk-in">{adding ? <><X />Close</> : <><Plus />Add walk-in</>}</Pill>
+          <Pill id="add-walk-in-toggle" variant="primary" disabled={savingWalkIn} onClick={() => setAdding((value) => !value)} aria-expanded={adding} aria-controls="add-walk-in">{adding ? <><X />Close</> : <><Plus />Add walk-in</>}</Pill>
         </Track>
       )}
     />
@@ -235,7 +242,7 @@ export function QueuePageClient({ data: loaded, breadcrumbs }: { data: QueueProj
               {inChair && entry.appointment?.id && <PillLink size="sm" variant="primary" href={`/dashboard/platform/pos?appointment=${encodeURIComponent(entry.appointment.id)}`}>Checkout<span className="sr-only">: {guest}</span></PillLink>}
               {status === 'waiting' && <Pill size="sm" aria-label={`Contacted: ${guest}`} disabled={pending} onClick={() => updateStatus(entry.id, 'texted')}>Contacted</Pill>}
               {!inChair && (
-                <Pill size="sm" aria-label={`${entry.requestedService?.id ? 'Change' : 'Choose service'}: ${guest}`} aria-expanded={editingId === entry.id} onClick={() => setAssigningId(editingId === entry.id ? null : entry.id)}>
+                <Pill id={`queue-change-${entry.id}`} size="sm" aria-label={`${entry.requestedService?.id ? 'Change' : 'Choose service'}: ${guest}`} aria-expanded={editingId === entry.id} onClick={() => setAssigningId(editingId === entry.id ? null : entry.id)}>
                   {entry.requestedService?.id ? 'Change' : 'Choose service'}
                 </Pill>
               )}
@@ -246,7 +253,7 @@ export function QueuePageClient({ data: loaded, breadcrumbs }: { data: QueueProj
           </td>
         </tr>
         {editingId === entry.id && (
-          <tr className="max-md:block">
+          <tr id={`queue-edit-${entry.id}`} className="max-md:block">
             <td colSpan={6} className="border-b bg-muted/30 px-3 pb-3 max-md:block">
               <AssignQueueEntryForm
                 queueEntryId={entry.id}
@@ -255,7 +262,7 @@ export function QueuePageClient({ data: loaded, breadcrumbs }: { data: QueueProj
                 currentBarberName={entry.requestedBarber?.displayName}
                 services={services}
                 barbers={barbers}
-                onClose={() => setAssigningId(null)}
+                onClose={() => { returnFocus(`queue-edit-${entry.id}`, `queue-change-${entry.id}`); setAssigningId(null); }}
               />
             </td>
           </tr>
@@ -269,7 +276,7 @@ export function QueuePageClient({ data: loaded, breadcrumbs }: { data: QueueProj
       <div className="flex min-w-0 flex-col gap-6 px-4 pb-24 md:px-6">
         {adding && (
           <Section id="add-walk-in" title="Add walk-in" className="rounded-[6px] border p-4">
-            <AddWalkInForm services={services} barbers={barbers} onSaving={setSavingWalkIn} onClose={() => setAdding(false)} />
+            <AddWalkInForm services={services} barbers={barbers} onSaving={setSavingWalkIn} onClose={() => { returnFocus('add-walk-in', 'add-walk-in-toggle'); setAdding(false); }} />
           </Section>
         )}
 
