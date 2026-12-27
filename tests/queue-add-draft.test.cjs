@@ -20,11 +20,11 @@ const nodes = (node, locked = false) => {
 };
 
 function form() {
-  const slots = [], sent = [], saving = [], stored = new Map();
-  let index = 0, answer;
+  const slots = [], sent = [], saving = [], moves = [], stored = new Map();
+  let index = 0, answer, effects = [], shown = [];
   const jsx = (type, props) => ({ type, props });
   const react = {
-    useId: () => 'id', useMemo: (make) => make(), useCallback: (run) => run,
+    useId: () => 'id', useEffect(run, deps) { const slot = slots[index++] ??= {}; if (!slot.deps || deps.some((value, i) => value !== slot.deps[i])) { slot.deps = deps; effects.push(run); } }, useMemo: (make) => make(), useCallback: (run) => run,
     useState(initial) { const slot = slots[index++] ??= { value: initial }; return [slot.value, (value) => { slot.value = value; }]; },
     useTransition() { const slot = slots[index++] ??= { pending: false }; return [slot.pending, (run) => { slot.pending = true; run().finally(() => { slot.pending = false; }); }]; },
   };
@@ -36,11 +36,15 @@ function form() {
     '@/features/platform/lib/useCommandKey': keys, '@/features/platform/lib/ui': { Notice: 'p', Pill: 'button', Track: 'div', selectClass: '' },
     '../actions/queue': { createStaffQueueEntryAction: (input, key) => { sent.push({ name: input.customerName, phone: input.phone, wait: input.quotedWaitMinutes, key }); return new Promise((resolve, reject) => { answer = { resolve, reject }; }); } },
   };
-  Function('exports', 'require', source('queue/components/QueueForms.tsx'))(out, (id) => ports[id]);
-  const view = () => { index = 0; return nodes(out.AddWalkInForm({ services: [{ id: 'cut', name: 'Cut', specialistIds: [] }], barbers: [{ id: 'sam', displayName: 'Sam' }], onSaving: (value) => saving.push(value), onClose() {} })); };
+  // Focus lands on what is already drawn, so what the field is described by is read at that moment.
+  const document = { getElementById: (id) => ({ focus() { const by = shown.find((node) => node.props.id === id).props['aria-describedby']; moves.push([id.slice(3), by ? text(shown.find((node) => node.props.id === by)) : '']); } }) };
+  Function('exports', 'require', 'document', source('queue/components/QueueForms.tsx'))(out, (id) => ports[id], document);
+  const view = () => { index = 0; effects = []; shown = nodes(out.AddWalkInForm({ services: [{ id: 'cut', name: 'Cut', specialistIds: [] }], barbers: [{ id: 'sam', displayName: 'Sam' }], onSaving: (value) => saving.push(value), onClose() {} })); effects.forEach((run) => run()); return shown; };
   const field = (name) => view().find((node) => node.props.id === `id-${name}` && node.type !== 'label');
   return {
     sent, saving,
+    /** Where focus was moved since last asked, with what is read out there. */
+    moved() { view(); return moves.splice(0); },
     /** Types as a person can: a locked field takes nothing. Returns whether it was accepted. */
     type(name, value) { const own = field(name); if (own.locked) return false; own.props.onChange({ target: { value } }); return true; },
     value: (name) => field(name).props.value,
@@ -167,4 +171,40 @@ test('the page is told while a guest is being saved, however it ends, and not fo
     await desk.finish(result);
     assert.deepEqual(desk.saving, [true, false]);
   }
+});
+
+test('every refusal, even the same one again, moves to the field to correct with its reason, and keeps the entry', async () => {
+  const desk = form();
+  desk.type('name', 'Zed');
+  desk.type('phone', '555');
+  desk.type('party', '9');
+  desk.type('wait', '999');
+  for (const [field, reason, fixed] of [['phone', /at least 7 digits/, '555-0100'], ['party', /from 1 to 8/, '2'], ['wait', /from 0 to 480/, '20']]) {
+    for (let press = 0; press < 3; press++) {
+      desk.add();
+      const [[where, heard], ...more] = desk.moved();
+      assert.equal(where, field);
+      assert.match(heard, reason);
+      assert.deepEqual(more, []);
+    }
+    assert.equal(desk.value('name'), 'Zed');
+    desk.type(field, fixed);
+    assert.deepEqual(desk.moved(), [], 'typing never moves focus');
+  }
+  assert.deepEqual(desk.sent, []);
+  desk.add();
+  await desk.finish(ADDED);
+  assert.deepEqual(desk.moved(), []);
+  assert.deepEqual(desk.sent.map(({ name, phone, wait }) => [name, phone, wait]), [['Zed', '555-0100', 20]]);
+});
+
+test('a refusal from the server names no field, so it moves nowhere', async () => {
+  const desk = form();
+  desk.add();
+  assert.deepEqual(desk.moved().map(([field]) => field), ['name']);
+  desk.type('name', 'Zed');
+  desk.add();
+  await desk.finish({ success: false, error: 'Walk-ins are closed.' });
+  assert.deepEqual(desk.moved(), []);
+  assert.match(desk.says(), /closed/);
 });

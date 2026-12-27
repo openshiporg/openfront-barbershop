@@ -1,6 +1,6 @@
 'use client';
 
-import { useId, useMemo, useState, useTransition } from 'react';
+import { useEffect, useId, useMemo, useState, useTransition } from 'react';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useCommandKey } from '@/features/platform/lib/useCommandKey';
@@ -31,14 +31,20 @@ export function AddWalkInForm({ services, barbers, onSaving, onClose }: { servic
   // Kept when the service changes. If they do not do the new one, staff see that rather than a silent switch to "Any barber".
   const barberUnavailable = Boolean(barberId) && !barberOptions.some((item) => item.id === barberId);
 
+  // The field to correct. Pressing Add again with the same mistake changes no text, so each refusal also moves there, and the field reads out the reason.
+  const [invalid, setInvalid] = useState<{ field: string } | null>(null);
+  useEffect(() => { if (invalid) document.getElementById(`${id}-${invalid.field}`)?.focus(); }, [id, invalid]);
+  const refuse = (field: string, text: string) => { setError(text); setInvalid({ field }); };
+  const described = (field: string) => (invalid?.field === field ? `${id}-message` : undefined);
+
   const submit = () => {
-    setError(null); setStatus(null);
+    setError(null); setStatus(null); setInvalid(null);
     const size = Number(partySize); const minutes = wait.trim() === '' ? null : Number(wait);
-    if (name.trim().length < 2) { setError('Enter the guest’s name.'); return; }
-    if (phone.trim() && phone.replace(/\D/g, '').length < 7) { setError('Enter a phone number with at least 7 digits, or leave it blank.'); return; }
-    if (!Number.isInteger(size) || size < 1 || size > 8) { setError('Party size must be a whole number from 1 to 8.'); return; }
-    if (minutes !== null && (!Number.isInteger(minutes) || minutes < 0 || minutes > 480)) { setError('Quoted wait must be a whole number of minutes from 0 to 480, or blank for no estimate.'); return; }
-    if (barberUnavailable) { setError('That barber is not available for this service. Choose another barber or Any barber.'); return; }
+    if (name.trim().length < 2) { refuse('name', 'Enter the guest’s name.'); return; }
+    if (phone.trim() && phone.replace(/\D/g, '').length < 7) { refuse('phone', 'Enter a phone number with at least 7 digits, or leave it blank.'); return; }
+    if (!Number.isInteger(size) || size < 1 || size > 8) { refuse('party', 'Party size must be a whole number from 1 to 8.'); return; }
+    if (minutes !== null && (!Number.isInteger(minutes) || minutes < 0 || minutes > 480)) { refuse('wait', 'Quoted wait must be a whole number of minutes from 0 to 480, or blank for no estimate.'); return; }
+    if (barberUnavailable) { refuse('barber', 'That barber is not available for this service. Choose another barber or Any barber.'); return; }
     const input = { customerName: name.trim(), phone: phone.trim(), partySize: size, requestedServiceId: serviceId || undefined, requestedBarberId: barberId || undefined, notes: notes.trim(), quotedWaitMinutes: minutes };
     const key = keyFor(input);
     onSaving(true);
@@ -61,9 +67,9 @@ export function AddWalkInForm({ services, barbers, onSaving, onClose }: { servic
     <div className="space-y-3">
       {/* Locked while saving: a success clears these fields, and a retry needs exactly what was sent. */}
       <fieldset disabled={pending} className="grid min-w-0 gap-3 sm:grid-cols-2 lg:grid-cols-3">
-        <div className="grid gap-1"><Label htmlFor={`${id}-name`}>Guest name</Label><Input className="rounded-[6px]" id={`${id}-name`} value={name} maxLength={120} onChange={(event) => setName(event.target.value)} /></div>
-        <div className="grid gap-1"><Label htmlFor={`${id}-phone`}>Phone (optional)</Label><Input className="rounded-[6px]" id={`${id}-phone`} value={phone} maxLength={40} inputMode="tel" onChange={(event) => setPhone(event.target.value)} /></div>
-        <div className="grid gap-1"><Label htmlFor={`${id}-party`}>Party size</Label><Input className="rounded-[6px]" id={`${id}-party`} value={partySize} inputMode="numeric" onChange={(event) => setPartySize(event.target.value)} /></div>
+        <div className="grid gap-1"><Label htmlFor={`${id}-name`}>Guest name</Label><Input className="rounded-[6px]" id={`${id}-name`} aria-describedby={described('name')} value={name} maxLength={120} onChange={(event) => setName(event.target.value)} /></div>
+        <div className="grid gap-1"><Label htmlFor={`${id}-phone`}>Phone (optional)</Label><Input className="rounded-[6px]" id={`${id}-phone`} aria-describedby={described('phone')} value={phone} maxLength={40} inputMode="tel" onChange={(event) => setPhone(event.target.value)} /></div>
+        <div className="grid gap-1"><Label htmlFor={`${id}-party`}>Party size</Label><Input className="rounded-[6px]" id={`${id}-party`} aria-describedby={described('party')} value={partySize} inputMode="numeric" onChange={(event) => setPartySize(event.target.value)} /></div>
         <div className="grid gap-1">
           <Label htmlFor={`${id}-service`}>Service</Label>
           <select id={`${id}-service`} className={selectClass} value={serviceId} onChange={(event) => setServiceId(event.target.value)}>
@@ -73,20 +79,20 @@ export function AddWalkInForm({ services, barbers, onSaving, onClose }: { servic
         </div>
         <div className="grid gap-1">
           <Label htmlFor={`${id}-barber`}>Barber</Label>
-          <select id={`${id}-barber`} className={selectClass} value={barberId} onChange={(event) => setBarberId(event.target.value)}>
+          <select id={`${id}-barber`} aria-describedby={described('barber')} className={selectClass} value={barberId} onChange={(event) => setBarberId(event.target.value)}>
             <option value="">Any barber</option>
             {barberUnavailable && <option value={barberId} disabled>{barbers.find((item) => item.id === barberId)?.displayName || 'Barber'} (unavailable)</option>}
             {barberOptions.map((item) => <option key={item.id} value={item.id}>{item.displayName || 'Barber'}</option>)}
           </select>
         </div>
-        <div className="grid gap-1"><Label htmlFor={`${id}-wait`}>Quoted wait, min (optional)</Label><Input className="rounded-[6px]" id={`${id}-wait`} value={wait} inputMode="numeric" onChange={(event) => setWait(event.target.value)} /></div>
+        <div className="grid gap-1"><Label htmlFor={`${id}-wait`}>Quoted wait, min (optional)</Label><Input className="rounded-[6px]" id={`${id}-wait`} aria-describedby={described('wait')} value={wait} inputMode="numeric" onChange={(event) => setWait(event.target.value)} /></div>
         <div className="grid gap-1 sm:col-span-2 lg:col-span-3"><Label htmlFor={`${id}-notes`}>Notes (optional)</Label><Input className="rounded-[6px]" id={`${id}-notes`} value={notes} maxLength={1000} onChange={(event) => setNotes(event.target.value)} /></div>
       </fieldset>
       <Track>
         <Pill variant="primary" disabled={pending} onClick={submit}>{pending ? 'Adding…' : 'Add to queue'}</Pill>
         <Pill disabled={pending} onClick={onClose}>Close</Pill>
       </Track>
-      <div aria-live="polite">
+      <div id={`${id}-message`} aria-live="polite">
         {error && <Notice tone="alert">{error}</Notice>}
         {status && <Notice>{status}</Notice>}
       </div>

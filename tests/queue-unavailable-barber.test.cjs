@@ -24,7 +24,7 @@ function form(props, adding = false) {
   const jsx = (type, own) => ({ type, props: own });
   const ports = {
     react: {
-      useId: () => 'id', useMemo: (make) => make(), useTransition: () => [false, (run) => run()],
+      useId: () => 'id', useEffect() {}, useMemo: (make) => make(), useTransition: () => [false, (run) => run()],
       useState(initial) { const slot = slots[index++] ??= { value: initial }; return [slot.value, (value) => { slot.value = value; }]; },
     },
     'react/jsx-runtime': { jsx, jsxs: jsx }, '@/components/ui/input': { Input: 'input' }, '@/components/ui/label': { Label: 'label' },
