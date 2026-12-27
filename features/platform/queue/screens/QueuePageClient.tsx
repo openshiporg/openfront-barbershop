@@ -50,6 +50,23 @@ function barberOf(entry: QueueEntry) {
   return entry.appointment?.barberNameSnapshot || entry.requestedBarber?.displayName || null;
 }
 
+/** Names each guest for their row's actions, from what the row shows. A shared name gets the phone, then the order in this list. */
+function guestLabels(entries: QueueEntry[]) {
+  const tally = (labels: string[]) => {
+    const totals = new Map<string, number>();
+    for (const label of labels) totals.set(label.toLowerCase(), (totals.get(label.toLowerCase()) || 0) + 1);
+    return (label: string) => totals.get(label.toLowerCase()) || 0;
+  };
+  const names = entries.map((entry) => entry.customerName?.trim() || 'Guest');
+  const sharing = tally(names);
+  const labels = names.map((name, index) => (sharing(name) > 1 ? `${name}, ${formatPhone(entries[index].phone) || 'no phone'}` : name));
+  const alike = tally(labels);
+  return new Map(entries.map((entry, index) => {
+    const label = labels[index];
+    return [entry.id, alike(label) > 1 ? `${label}, ${tally(labels.slice(0, index + 1))(label)} of ${alike(label)}` : label];
+  }));
+}
+
 export function QueuePageClient({ data, breadcrumbs }: { data: QueueProjectionData; breadcrumbs: Breadcrumb[] }) {
   const { active: activeEntries, served: servedEntries, counts, services, barbers } = data;
   const [pending, startTransition] = useTransition();
@@ -153,7 +170,10 @@ export function QueuePageClient({ data, breadcrumbs }: { data: QueueProjectionDa
 
   const empty = data.search ? `No one in the queue matches “${data.search}”.` : 'No one in line.';
 
+  const guestLabel = guestLabels([...line, ...seated]);
+
   const renderRow = (entry: QueueEntry, position: number | null) => {
+    const guest = guestLabel.get(entry.id);
     const status = entry.status as QueueStatus;
     const inChair = status === 'in_chair';
     const next = position === 1;
@@ -194,15 +214,15 @@ export function QueuePageClient({ data, breadcrumbs }: { data: QueueProjectionDa
           </td>
           <td className={cn(stack.td, stack.full, 'md:text-right')}>
             <div className="flex flex-wrap gap-1.5 md:justify-end">
-              {!inChair && <Pill size="sm" variant="primary" disabled={pending || !canSeat} onClick={() => convertToAppointment(entry)} title={canSeat ? undefined : 'Choose a service first'}>Seat</Pill>}
-              {inChair && entry.appointment?.id && <PillLink size="sm" variant="primary" href={`/dashboard/platform/pos?appointment=${encodeURIComponent(entry.appointment.id)}`}>Checkout</PillLink>}
-              {status === 'waiting' && <Pill size="sm" disabled={pending} onClick={() => updateStatus(entry.id, 'texted')}>Contacted</Pill>}
+              {!inChair && <Pill size="sm" variant="primary" aria-label={`Seat: ${guest}`} disabled={pending || !canSeat} onClick={() => convertToAppointment(entry)} title={canSeat ? undefined : 'Choose a service first'}>Seat</Pill>}
+              {inChair && entry.appointment?.id && <PillLink size="sm" variant="primary" href={`/dashboard/platform/pos?appointment=${encodeURIComponent(entry.appointment.id)}`}>Checkout<span className="sr-only">: {guest}</span></PillLink>}
+              {status === 'waiting' && <Pill size="sm" aria-label={`Contacted: ${guest}`} disabled={pending} onClick={() => updateStatus(entry.id, 'texted')}>Contacted</Pill>}
               {!inChair && (
-                <Pill size="sm" aria-expanded={editingId === entry.id} onClick={() => setAssigningId(editingId === entry.id ? null : entry.id)}>
+                <Pill size="sm" aria-label={`${entry.requestedService?.id ? 'Change' : 'Choose service'}: ${guest}`} aria-expanded={editingId === entry.id} onClick={() => setAssigningId(editingId === entry.id ? null : entry.id)}>
                   {entry.requestedService?.id ? 'Change' : 'Choose service'}
                 </Pill>
               )}
-              {!inChair && <Pill size="sm" variant="flat" disabled={pending} onClick={() => updateStatus(entry.id, 'left')}>Left</Pill>}
+              {!inChair && <Pill size="sm" variant="flat" aria-label={`Left: ${guest}`} disabled={pending} onClick={() => updateStatus(entry.id, 'left')}>Left</Pill>}
             </div>
             {inChair && !entry.appointment?.id && <p className="mt-1 text-xs text-muted-foreground">No linked appointment</p>}
             {!inChair && !entry.requestedService?.id && <p className="mt-1 text-xs text-muted-foreground">Service needed to seat</p>}

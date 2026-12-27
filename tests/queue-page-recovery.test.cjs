@@ -38,7 +38,7 @@ function open(waiting, href, pageSize = 25) {
   const active = Array.from({ length: waiting }, (_, i) => ({ id: `g${i}`, customerName: `Guest ${i + 1}.`, status: 'waiting', checkedInAt: new Date(i * 60_000).toISOString() })).slice((page - 1) * pageSize, page * pageSize);
   const html = renderToStaticMarkup(createElement(QueuePageClient, { breadcrumbs: [], data: { active, served: [], counts: { waiting }, activeMatching: waiting, search, page, pageSize, services: [], barbers: [], timeZone: 'UTC' } }));
   const link = (label) => html.match(new RegExp(`<a href="([^"]*)"[^>]*>${label}</a>`))?.[1].replaceAll('&amp;', '&');
-  return { link, count: html.match(/role="status">([^<]*)/)[1], guests: (html.match(/Guest \d+\./g) ?? []).length, text: html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' '), pager: html.includes('aria-label="Queue pages"') };
+  return { link, count: html.match(/role="status">([^<]*)/)[1], guests: (html.replace(/<[^>]+>/g, ' ').match(/Guest \d+\./g) ?? []).length, text: html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' '), pager: html.includes('aria-label="Queue pages"') };
 }
 const QUEUE = '/dashboard/platform/queue';
 
