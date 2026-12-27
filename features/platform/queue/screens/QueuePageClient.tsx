@@ -9,7 +9,7 @@ import { useLiveRefresh } from '@/features/platform/lib/useLiveRefresh';
 import { cn } from '@/lib/utils';
 import { liveStamp, Notice, PageHeader, Pager, Pill, PillLink, Section, StatusCell, Track, type Tone } from '@/features/platform/lib/ui';
 import { ChairStrip, sinceLabel, stack, type ChairCell } from '@/features/platform/booking/components/FloorKit';
-import { createAppointmentFromQueue, updateQueueEntryStatus, type QueueEntry, type QueueProjectionData } from '../actions/queue';
+import { createAppointmentFromQueue, getQueueData, updateQueueEntryStatus, type QueueEntry, type QueueProjectionData } from '../actions/queue';
 import { AddWalkInForm, AssignQueueEntryForm } from '../components/QueueForms';
 import { interruptedQueueSeatMessage, interruptedQueueStatusMessage, queueSeatFeedback, queueStatusFeedback, type QueueActionResult } from '../lib/queueActionFeedback';
 import { queueStatusLabels, type QueueStatus } from '../lib/queueTypes';
@@ -67,7 +67,10 @@ function guestLabels(entries: QueueEntry[]) {
   }));
 }
 
-export function QueuePageClient({ data, breadcrumbs }: { data: QueueProjectionData; breadcrumbs: Breadcrumb[] }) {
+export function QueuePageClient({ data: loaded, breadcrumbs }: { data: QueueProjectionData; breadcrumbs: Breadcrumb[] }) {
+  // The queue as reread after an action failed, until the page itself next loads newer data.
+  const [reread, setReread] = useState<{ after: QueueProjectionData; data: QueueProjectionData } | null>(null);
+  const data = reread?.after === loaded ? reread.data : loaded;
   const { active: activeEntries, served: servedEntries, counts, services, barbers } = data;
   const [pending, startTransition] = useTransition();
   const [message, setMessage] = useState<{ tone: 'status' | 'alert'; text: string } | null>(null);
@@ -105,6 +108,16 @@ export function QueuePageClient({ data, breadcrumbs }: { data: QueueProjectionDa
     target?.focus({ preventScroll });
   }, [activeEntries, pending]);
 
+  // A refused or interrupted action often means the list is out of date, and an open form pauses live refresh. This only reads.
+  // Not a page refresh: if that failed too, it would replace the page and lose a walk-in still being typed.
+  const rereadQueue = async () => {
+    try {
+      const result = await getQueueData({ search: loaded.search, page: loaded.page });
+      if (result.success) { setReread({ after: loaded, data: result.data }); return; }
+    } catch { /* Still offline: said below. */ }
+    setMessage((shown) => shown && { ...shown, text: `${shown.text} The queue could not be reloaded and may be out of date.` });
+  };
+
   const run = (id: string, command: () => Promise<QueueActionResult>, feedback: (result: QueueActionResult) => string, interruptedMessage: string) => {
     setMessage(null);
     keepPlace(id);
@@ -112,9 +125,11 @@ export function QueuePageClient({ data, breadcrumbs }: { data: QueueProjectionDa
       try {
         const result = await command();
         setMessage({ tone: result.success ? 'status' : 'alert', text: feedback(result) });
+        if (result.success) return;
       } catch {
         setMessage({ tone: 'alert', text: interruptedMessage });
       }
+      await rereadQueue();
     });
   };
   const updateStatus = (id: string, status: QueueStatus) => run(id, () => updateQueueEntryStatus(id, status), (result) => queueStatusFeedback(result, id, status), interruptedQueueStatusMessage);

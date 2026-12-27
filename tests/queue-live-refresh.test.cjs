@@ -9,13 +9,15 @@ const ts = require('typescript');
 
 const root = path.join(__dirname, '..');
 const text = (node) => (Array.isArray(node) ? node.map(text).join('') : node?.props ? text(node.props.children) : typeof node === 'string' || typeof node === 'number' ? String(node) : '');
-const nodes = (node) => (Array.isArray(node) ? node.flatMap(nodes) : node?.props ? [node, ...nodes(node.props.header), ...nodes(node.props.children)] : []);
+const nodes = (node) => (Array.isArray(node) ? node.flatMap(nodes) : node?.props ? [node, ...nodes(node.props.header), ...nodes(node.props.actions), ...nodes(node.props.children)] : []);
 
 const guest = (id, status = 'waiting') => ({ id, customerName: id, status, checkedInAt: '2026-01-02T00:00:00Z', requestedService: { id: 'cut', name: 'Cut' } });
 
 function desk(...guests) {
   const slots = [], timers = new Set(), listeners = new Set(), loaded = new Map();
-  let index = 0, stale = false, effects = [], refreshes = 0, answer = { success: true }, active = guests;
+  let sent = 0, index = 0, stale = false, effects = [], refreshes = 0, answer = { success: true }, reread = { success: false, kind: 'unavailable' }, reads = 0;
+  const page = (active) => ({ active, served: [], counts: {}, activeMatching: active.length, search: '', page: 1, pageSize: 100, services: [], barbers: [], timeZone: 'UTC' });
+  let data = page(guests);
   const changed = (before, deps) => !before || deps.some((value, i) => !Object.is(value, before[i]));
   const remember = (make, deps) => { const slot = slots[index++] ??= {}; if (changed(slot.deps, deps)) Object.assign(slot, { deps, value: make() }); return slot.value; };
   const react = {
@@ -30,13 +32,14 @@ function desk(...guests) {
   };
   const router = { refresh() { refreshes++; } };
   const jsx = (type, props) => ({ type, props });
-  const command = async () => answer;
+  const outcome = (value) => { if (value instanceof Error) throw value; return value; };
+  const command = async () => { sent++; return outcome(answer); };
   const ports = {
     react, 'react/jsx-runtime': { jsx, jsxs: jsx, Fragment: 'fragment' }, 'next/link': { __esModule: true, default: 'a' }, 'next/form': { __esModule: true, default: 'form' }, 'next/navigation': { useRouter: () => router },
     'lucide-react': new Proxy({}, { get: () => 'svg' }), 'lib/utils': { cn: () => '' }, 'features/dashboard/components/PageContainer': { PageContainer: 'main' },
     'features/platform/lib/ui': { liveStamp: () => '', Notice: 'p', PageHeader: 'header', Pager: 'nav', Pill: 'button', PillLink: 'a', Section: 'section', StatusCell: 'span', Track: 'div' },
     'features/platform/booking/components/FloorKit': { ChairStrip: 'ul', sinceLabel: () => '', stack: {} },
-    'features/platform/queue/actions/queue': { updateQueueEntryStatus: command, createAppointmentFromQueue: command },
+    'features/platform/queue/actions/queue': { updateQueueEntryStatus: command, createAppointmentFromQueue: command, getQueueData: async () => { reads++; return outcome(reread); } },
     'features/platform/queue/components/QueueForms': { AddWalkInForm: 'add-form', AssignQueueEntryForm: 'edit-form' },
   };
   const window = {
@@ -59,7 +62,7 @@ function desk(...guests) {
     let tree;
     do {
       index = 0; stale = false; effects = [];
-      tree = nodes(QueuePageClient({ breadcrumbs: [], data: { active, served: [], counts: {}, activeMatching: active.length, search: '', page: 1, pageSize: 100, services: [], barbers: [], timeZone: 'UTC' } }));
+      tree = nodes(QueuePageClient({ breadcrumbs: [], data }));
       effects.forEach((run) => run());
     } while (stale);
     return tree;
@@ -67,8 +70,16 @@ function desk(...guests) {
   const row = (id) => view().find((node) => node.type === 'tr' && text(node).includes(id));
   return {
     /** The queue as the server next returns it. */
-    queue(...next) { active = next; view(); },
+    queue(...next) { data = page(next); view(); },
     answer(next) { answer = next; },
+    /** The queue as a reread finds it: guests, or an Error or refusal. */
+    reread(...next) { reread = next[0]?.customerName ? { success: true, data: page(next) } : next[0]; },
+    counts: () => ({ sent, reads, refreshes }),
+    openAdd() { view().find((node) => node.type === 'button' && text(node) === 'Add walk-in').props.onClick(); view(); },
+    adding: () => view().some((node) => node.type === 'add-form'),
+    shows: (id) => Boolean(row(id)),
+    labels: (id) => nodes(row(id)).filter((node) => node.type === 'button').map(text),
+    says: () => view().filter((node) => node.type === 'p' && node.props.tone).map(text).join(),
     async click(id, label) {
       const button = nodes(row(id)).find((node) => node.type === 'button' && text(node) === label);
       assert.ok(button, `${label} for ${id}`);
@@ -142,4 +153,41 @@ test('opening, switching and closing the form work as before', async () => {
   await shop.click('Zed', 'Change');
   shop.close();
   assert.deepEqual(shop.refreshes(), LIVE);
+});
+
+for (const [how, answer, says] of [['refused', { success: false, error: 'Already seated.' }, /^Already seated\.$/], ['interrupted', new Error('offline'), /^Connection interrupted\./]]) {
+  test(`with a walk-in being typed, a ${how} action rereads the queue once and never repeats itself`, async () => {
+    const shop = desk(guest('Zed'), guest('Ann'));
+    shop.openAdd();
+    shop.answer(answer);
+    shop.reread(guest('Zed', 'in_chair'), guest('Ann'));
+    await shop.click('Zed', 'Seat');
+    assert.deepEqual(shop.labels('Zed'), []);
+    assert.match(shop.says(), says);
+    assert.doesNotMatch(shop.says(), /out of date/);
+    assert.equal(shop.adding(), true);
+    assert.deepEqual(shop.counts(), { sent: 1, reads: 1, refreshes: 0 });
+    shop.queue(guest('Ann'));
+    assert.equal(shop.shows('Zed'), false, 'newer page data replaces the reread');
+    assert.equal(shop.labels('Ann').length, 4);
+  });
+}
+
+test('if the reread fails too, the reason stays with a warning, and the walk-in is kept', async () => {
+  for (const failed of [new Error('offline'), { success: false, kind: 'unavailable' }]) {
+    const shop = desk(guest('Zed'));
+    shop.openAdd();
+    shop.answer(new Error('offline'));
+    shop.reread(failed);
+    await shop.click('Zed', 'Seat');
+    assert.match(shop.says(), /^Connection interrupted\..*could not be reloaded and may be out of date\.$/);
+    assert.equal(shop.adding(), true);
+    assert.deepEqual(shop.counts(), { sent: 1, reads: 1, refreshes: 0 });
+  }
+});
+
+test('an action that worked is not followed by a reread', async () => {
+  const shop = desk(guest('Zed'));
+  await shop.click('Zed', 'Contacted');
+  assert.deepEqual(shop.counts(), { sent: 1, reads: 0, refreshes: 0 });
 });
