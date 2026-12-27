@@ -19,12 +19,12 @@ const CUT = { id: 'cut', name: 'Cut', specialistIds: [] }, SHAVE = { id: 'shave'
 const BEARD = { id: 'beard', name: 'Beard', specialistIds: ['sam', 'lee'] };
 
 function form(props, adding = false) {
-  const slots = [], sent = [], replies = [];
-  let index = 0;
+  const slots = [], sent = [], replies = [], onDraft = (value) => { draft = value; };
+  let index = 0, effects = [], draft;
   const jsx = (type, own) => ({ type, props: own });
   const ports = {
     react: {
-      useId: () => 'id', useEffect() {}, useMemo: (make) => make(), useTransition: () => [false, (run) => run()],
+      useId: () => 'id', useEffect(run, deps) { const slot = slots[index++] ??= {}; if (!slot.deps || deps.some((value, i) => value !== slot.deps[i])) { slot.deps = deps; effects.push(() => { slot.stop?.(); slot.stop = run(); }); } }, useMemo: (make) => make(), useTransition() { const slot = slots[index++] ??= { pending: false }; return [slot.pending, (run) => { slot.pending = true; run().finally(() => { slot.pending = false; }); }]; },
       useState(initial) { const slot = slots[index++] ??= { value: initial }; return [slot.value, (value) => { slot.value = value; }]; },
     },
     'react/jsx-runtime': { jsx, jsxs: jsx }, '@/components/ui/input': { Input: 'input' }, '@/components/ui/label': { Label: 'label' },
@@ -34,12 +34,12 @@ function form(props, adding = false) {
       createStaffQueueEntryAction: async (input) => { sent.push([input.requestedServiceId, input.requestedBarberId]); return { success: true, data: { queueEntryId: 'zed' } }; } },
   };
   const out = {};
-  Function('exports', 'require', outputText)(out, (id) => ports[id]);
-  const view = () => { index = 0; return nodes((adding ? out.AddWalkInForm : out.AssignQueueEntryForm)({ queueEntryId: 'zed', currentServiceId: 'cut', currentBarberId: 'sam', currentBarberName: 'Sam', services: [CUT, SHAVE, BEARD], barbers: [SAM, LEE], onSaving() {}, onClose() {}, ...props })); };
+  Function('exports', 'require', 'document', outputText)(out, (id) => ports[id], { getElementById: () => null });
+  const view = () => { index = 0; effects = []; const shown = nodes((adding ? out.AddWalkInForm : out.AssignQueueEntryForm)({ queueEntryId: 'zed', currentServiceId: 'cut', currentBarberId: 'sam', currentBarberName: 'Sam', services: [CUT, SHAVE, BEARD], barbers: [SAM, LEE], onSaving() {}, onDraft, onClose() {}, ...props })); effects.forEach((run) => run()); return shown; };
   const select = (name) => view().find((node) => node.type === 'select' && node.props.id === `id-${name}`);
   const options = (name) => nodes(select(name)).filter((node) => node.type === 'option');
   return {
-    sent, replies, says: () => view().filter((node) => node.type === 'p').map(text).join(), name(value) { view().find((node) => node.props.id === 'id-name').props.onChange({ target: { value } }); },
+    sent, replies, draft() { view(); return draft; }, says: () => view().filter((node) => node.type === 'p').map(text).join(), name(value) { view().find((node) => node.props.id === 'id-name').props.onChange({ target: { value } }); },
     refresh(next) { props = { ...props, ...next }; },
     options: () => options('barber').map(text),
     /** What the box reads: a select whose value matches no option falls back to its first one. */
@@ -186,4 +186,25 @@ test('Change: after a refused or unconfirmed save, going back to the earlier cho
     assert.match(zed.says(), says);
     assert.doesNotMatch(zed.says(), /barber saved/);
   }
+});
+
+test('Change: says when what it shows is not yet on the guest', async () => {
+  const zed = form({});
+  assert.equal(zed.draft(), null);
+  zed.pick('service', 'Beard');
+  assert.equal(zed.draft(), 'unsaved');
+  zed.pick('service', 'Cut');
+  assert.equal(zed.draft(), null);
+  zed.pick('barber', 'Any barber');
+  assert.equal(zed.draft(), 'unsaved');
+  let reply;
+  zed.replies.push(new Promise((resolve) => { reply = resolve; }));
+  await zed.save();
+  assert.equal(zed.draft(), 'saving');
+  reply({ success: false, error: 'Not allowed.' });
+  await new Promise(setImmediate);
+  assert.equal(zed.draft(), 'unsaved');
+  await zed.save();
+  zed.refresh({ currentBarberId: null });
+  assert.equal(zed.draft(), null);
 });

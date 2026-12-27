@@ -10,7 +10,7 @@ import { cn } from '@/lib/utils';
 import { liveStamp, Notice, PageHeader, Pager, Pill, PillLink, Section, StatusCell, Track, type Tone } from '@/features/platform/lib/ui';
 import { ChairStrip, sinceLabel, stack, type ChairCell } from '@/features/platform/booking/components/FloorKit';
 import { createAppointmentFromQueue, getQueueData, updateQueueEntryStatus, type QueueEntry, type QueueProjectionData } from '../actions/queue';
-import { AddWalkInForm, AssignQueueEntryForm } from '../components/QueueForms';
+import { AddWalkInForm, AssignQueueEntryForm, type ChangeDraft } from '../components/QueueForms';
 import { interruptedQueueSeatMessage, interruptedQueueStatusMessage, queueSeatFeedback, queueStatusFeedback, type QueueActionResult } from '../lib/queueActionFeedback';
 import { queueStatusLabels, type QueueStatus } from '../lib/queueTypes';
 import { formatPhone } from '@/features/platform/lib/phone';
@@ -78,6 +78,8 @@ export function QueuePageClient({ data: loaded, breadcrumbs }: { data: QueueProj
   // Closing the form mid-save would hide a refusal and lose the guest's details.
   const [savingWalkIn, setSavingWalkIn] = useState(false);
   const [assigningId, setAssigningId] = useState<string | null>(null);
+  // Seating books the service and barber already saved, not what an open Change form shows.
+  const [changeDraft, setChangeDraft] = useState<ChangeDraft>(null);
 
   // Waiting order: earliest check-in first. In-chair guests follow the line.
   const line = useMemo(() => activeEntries
@@ -202,6 +204,7 @@ export function QueuePageClient({ data: loaded, breadcrumbs }: { data: QueueProj
     const inChair = status === 'in_chair';
     const next = position === 1;
     const canSeat = !inChair && Boolean(entry.requestedService?.id);
+    const changing = editingId === entry.id && changeDraft !== null;
     const service = serviceOf(entry);
     const barber = barberOf(entry);
     return (
@@ -238,11 +241,11 @@ export function QueuePageClient({ data: loaded, breadcrumbs }: { data: QueueProj
           </td>
           <td className={cn(stack.td, stack.full, 'md:text-right')}>
             <div className="flex flex-wrap gap-1.5 md:justify-end">
-              {!inChair && <Pill size="sm" variant="primary" aria-label={`Seat: ${guest}`} disabled={pending || !canSeat} onClick={() => convertToAppointment(entry)} title={canSeat ? undefined : 'Choose a service first'}>Seat</Pill>}
+              {!inChair && <Pill size="sm" variant="primary" aria-label={`Seat: ${guest}`} disabled={pending || !canSeat || changing} onClick={() => convertToAppointment(entry)} title={canSeat ? undefined : 'Choose a service first'}>Seat</Pill>}
               {inChair && entry.appointment?.id && <PillLink size="sm" variant="primary" href={`/dashboard/platform/pos?appointment=${encodeURIComponent(entry.appointment.id)}`}>Checkout<span className="sr-only">: {guest}</span></PillLink>}
               {status === 'waiting' && <Pill size="sm" aria-label={`Contacted: ${guest}`} disabled={pending} onClick={() => updateStatus(entry.id, 'texted')}>Contacted</Pill>}
               {!inChair && (
-                <Pill id={`queue-change-${entry.id}`} size="sm" aria-label={`${entry.requestedService?.id ? 'Change' : 'Choose service'}: ${guest}`} aria-expanded={editingId === entry.id} onClick={() => setAssigningId(editingId === entry.id ? null : entry.id)}>
+                <Pill id={`queue-change-${entry.id}`} size="sm" aria-label={`${entry.requestedService?.id ? 'Change' : 'Choose service'}: ${guest}`} aria-expanded={editingId === entry.id} disabled={changeDraft === 'saving'} onClick={() => setAssigningId(editingId === entry.id ? null : entry.id)}>
                   {entry.requestedService?.id ? 'Change' : 'Choose service'}
                 </Pill>
               )}
@@ -250,6 +253,7 @@ export function QueuePageClient({ data: loaded, breadcrumbs }: { data: QueueProj
             </div>
             {inChair && !entry.appointment?.id && <p className="mt-1 text-xs text-muted-foreground">No linked appointment</p>}
             {!inChair && !entry.requestedService?.id && <p className="mt-1 text-xs text-muted-foreground">Service needed to seat</p>}
+            {canSeat && changing && <p className="mt-1 text-xs text-muted-foreground">{changeDraft === 'saving' ? 'Saving the change' : 'Save or close the change to seat'}</p>}
           </td>
         </tr>
         {editingId === entry.id && (
@@ -262,6 +266,7 @@ export function QueuePageClient({ data: loaded, breadcrumbs }: { data: QueueProj
                 currentBarberName={entry.requestedBarber?.displayName}
                 services={services}
                 barbers={barbers}
+                onDraft={setChangeDraft}
                 onClose={() => { returnFocus(`queue-edit-${entry.id}`, `queue-change-${entry.id}`); setAssigningId(null); }}
               />
             </td>

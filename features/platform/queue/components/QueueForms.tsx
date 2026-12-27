@@ -100,7 +100,10 @@ export function AddWalkInForm({ services, barbers, onSaving, onClose }: { servic
   );
 }
 
-export function AssignQueueEntryForm({ queueEntryId, currentServiceId, currentBarberId, currentBarberName, services, barbers, onClose }: { queueEntryId: string; currentServiceId?: string | null; currentBarberId?: string | null; currentBarberName?: string | null; services: QueueServiceOption[]; barbers: QueueBarberOption[]; onClose: () => void }) {
+/** A change not yet on the guest: only picked, or being saved. */
+export type ChangeDraft = 'unsaved' | 'saving' | null;
+
+export function AssignQueueEntryForm({ queueEntryId, currentServiceId, currentBarberId, currentBarberName, services, barbers, onDraft, onClose }: { queueEntryId: string; currentServiceId?: string | null; currentBarberId?: string | null; currentBarberName?: string | null; services: QueueServiceOption[]; barbers: QueueBarberOption[]; onDraft: (draft: ChangeDraft) => void; onClose: () => void }) {
   const id = useId();
   const { keyFor, settle } = useCommandKey(`staff-queue-assign:${queueEntryId}`);
   const [serviceId, setServiceId] = useState(currentServiceId || '');
@@ -114,6 +117,9 @@ export function AssignQueueEntryForm({ queueEntryId, currentServiceId, currentBa
 
   // The guest's barber may since have stopped taking bookings or this service. Show that, so "Any barber" is only ever a choice.
   const barberUnavailable = Boolean(barberId) && !barberOptions.some((item) => item.id === barberId);
+
+  const draft: ChangeDraft = pending ? 'saving' : serviceId !== (currentServiceId || '') || barberId !== (currentBarberId || '') ? 'unsaved' : null;
+  useEffect(() => { onDraft(draft); return () => onDraft(null); }, [draft, onDraft]);
 
   const submit = () => {
     setError(null); setSaved(null);

@@ -87,6 +87,9 @@ function desk(...guests) {
       await new Promise(setImmediate);
       view();
     },
+    draft(value) { view().find((node) => node.type === 'edit-form').props.onDraft(value); },
+    off: (id) => nodes(row(id)).filter((node) => node.type === 'button' && node.props.disabled).map(text),
+    rowSays: (id) => text(row(id)),
     editing: () => view().filter((node) => node.type === 'edit-form').map((node) => node.props.queueEntryId),
     close() { view().find((node) => node.type === 'edit-form').props.onClose(); view(); },
     /** Whether a minute passing, and coming back to the tab, each refresh the queue. */
@@ -190,4 +193,21 @@ test('an action that worked is not followed by a reread', async () => {
   const shop = desk(guest('Zed'));
   await shop.click('Zed', 'Contacted');
   assert.deepEqual(shop.counts(), { sent: 1, reads: 0, refreshes: 0 });
+});
+
+test('a guest cannot be seated with the old service while a change to it is unsaved or being saved', async () => {
+  const shop = desk(guest('Zed'), guest('Ann'));
+  await shop.click('Zed', 'Change');
+  assert.deepEqual(shop.off('Zed'), []);
+  shop.draft('unsaved');
+  assert.deepEqual(shop.off('Zed'), ['Seat']);
+  assert.match(shop.rowSays('Zed'), /Save or close the change to seat/);
+  assert.deepEqual(shop.off('Ann'), []);
+  shop.draft('saving');
+  assert.deepEqual(shop.off('Zed'), ['Seat', 'Change']);
+  assert.deepEqual(shop.off('Ann'), ['Change'], 'opening another form would hide how the save ended');
+  shop.draft(null);
+  assert.deepEqual([shop.off('Zed'), shop.off('Ann')], [[], []]);
+  await shop.click('Zed', 'Seat');
+  assert.equal(shop.counts().sent, 1);
 });
