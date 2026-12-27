@@ -14,7 +14,7 @@ import { AppointmentChangeForm } from '../components/AppointmentChangeForm';
 import { ChairStrip, sinceLabel, stack, type ChairCell } from '../components/FloorKit';
 import { StaffBookingForm } from '../components/StaffBookingForm';
 import { RefundDepositButton } from '../components/RefundDepositButton';
-import { depositRefundFeedback, depositRefundState, refundableDeposit } from '../lib/depositRefund';
+import { depositRefundFeedback, refundableDeposit, visitPaymentLines } from '../lib/depositRefund';
 import { appointmentNoShowFeedback, appointmentStatusFeedback, interruptedAppointmentActionMessage, type AppointmentActionResult } from '../lib/appointmentActionFeedback';
 import {
   appointmentStatusLabels,
@@ -250,7 +250,7 @@ export function BookingBoardPageClient({ data, breadcrumbs }: { data: BookingPro
     const bookedBarber = appointment.barberNameSnapshot;
     const closedVisit = hasStatus(closedStatuses, status);
     const refundable = data.canRefundDeposits ? refundableDeposit(appointment.depositSessions) : null;
-    const refundState = depositRefundState(appointment.depositSessions);
+    const paymentLines = visitPaymentLines(appointment, formatMoney);
     const barberText = `${currentBarber || bookedBarber || 'No barber'}${bookedBarber && currentBarber && bookedBarber !== currentBarber ? ` (booked with ${bookedBarber})` : ''}`;
     return (
       <Fragment key={appointment.id}>
@@ -262,13 +262,13 @@ export function BookingBoardPageClient({ data, breadcrumbs }: { data: BookingPro
           <td className={cn(stack.td, 'max-md:order-first max-md:col-span-2')}>
             <p className={cn('font-medium', !closedVisit && 'text-foreground')}>{customerName(appointment.customer)}</p>
             <p className="text-xs text-muted-foreground"><span className="md:hidden">{serviceLabel(appointment)} · {barberText}</span><span className="max-md:hidden">{formatPhone(appointment.customer?.phone) || (appointment.source ? statusLabel(appointment.source) : '')}</span></p>
+            {paymentLines.map((line, index) => <p key={index} className="text-xs text-muted-foreground md:hidden">{line}</p>)}
             {appointment.customerNotes && <p className="mt-1 max-w-prose text-xs text-muted-foreground">{appointment.customerNotes}</p>}
           </td>
           <td className={cn(stack.td, stack.wide)}>
             <p>{serviceLabel(appointment)}</p>
-            {refundState
-              ? <p className="text-xs font-medium text-foreground" data-refund-state={refundState.tone}>{refundState.tone === 'refunded' ? 'Deposit refunded' : 'Deposit partly refunded'} · {formatMoney(refundState.refunded)}</p>
-              : <p className="text-xs text-muted-foreground">{appointment.paymentStatus && appointment.paymentStatus !== 'not_required' ? statusLabel(appointment.paymentStatus) : appointment.source ? statusLabel(appointment.source) : ''}</p>}
+            {paymentLines.map((line, index) => <p key={index} className="text-xs text-muted-foreground">{line}</p>)}
+            {!paymentLines.length && appointment.source && <p className="text-xs text-muted-foreground">{statusLabel(appointment.source)}</p>}
           </td>
           <td className={cn(stack.td, stack.wide)}>{barberText}</td>
           <td className={cn(stack.td, 'whitespace-nowrap max-md:text-right')}><StatusCell tone={appointmentTone[status] || 'off'}>{appointmentStatusLabels[status] || statusLabel(status)}</StatusCell></td>

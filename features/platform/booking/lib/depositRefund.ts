@@ -32,12 +32,27 @@ export function refundableDeposit(sessions?: BoardDepositSession[] | null): (Boa
   return null;
 }
 
-/** What the board says about deposit money after any refund. Null when nothing was refunded. */
-export function depositRefundState(sessions?: BoardDepositSession[] | null): { tone: 'refunded' | 'partial'; refunded: number } | null {
-  const refunded = (sessions || []).reduce((sum, session) => sum + Math.max(0, session?.refundedAmount || 0), 0);
-  if (refunded <= 0) return null;
-  const open = (sessions || []).some((session) => session?.status === 'partially_refunded');
-  return { tone: open ? 'partial' : 'refunded', refunded };
+type VisitPayment = { status?: string | null; paymentStatus?: string | null; depositAmount?: number | null; depositSessions?: BoardDepositSession[] | null };
+
+/**
+ * What the board says about a visit's money: only what the shop has recorded. A deposit paid on Stripe is recorded a
+ * little later, so an unrecorded one is never called unpaid. Sessions also hold card payments taken at the chair, so a
+ * refund is called the deposit's only when the visit's own payment status and amount agree.
+ */
+export function visitPaymentLines(visit: VisitPayment, formatMoney: (cents?: number | null) => string): string[] {
+  const deposit = visit.depositAmount || 0;
+  const refunds = (visit.depositSessions || []).filter((session) => (session?.refundedAmount || 0) > 0).map((session) => {
+    const partly = session.status === 'partially_refunded';
+    const ofDeposit = deposit > 0 && session.amount === deposit && visit.paymentStatus === (partly ? 'deposit_paid' : 'refunded');
+    return { ofDeposit, text: `${ofDeposit ? 'Deposit' : 'Card payment'} ${partly ? 'partly ' : ''}refunded · ${formatMoney(session.refundedAmount)}` };
+  });
+  const lines = refunds.map((refund) => refund.text);
+  const status = visit.paymentStatus || 'not_required';
+  if (status === 'not_required' || refunds.some((refund) => refund.ofDeposit)) return lines;
+  if (status !== 'deposit_due') lines.push(status.charAt(0).toUpperCase() + status.slice(1).replace(/_/g, ' '));
+  else if (['completed', 'cancelled', 'no_show'].includes(String(visit.status))) lines.push('No deposit recorded');
+  else lines.push(`Deposit due${deposit > 0 ? ` · ${formatMoney(deposit)}` : ''} · none recorded`);
+  return lines;
 }
 
 export function depositRefundFeedback(result: DepositRefundResult, paymentSessionId: string, formatMoney: (cents?: number | null) => string) {

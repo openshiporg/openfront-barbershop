@@ -32,10 +32,30 @@ test('only a processor-captured deposit with money left is refundable', () => {
   assert.equal(part.remaining, 1000);
 });
 
-test('refund state appears only after money went back', () => {
-  assert.equal(refund.depositRefundState([{ id: 'c', status: 'captured', amount: 1000, refundedAmount: 0 }]), null);
-  assert.deepEqual({ ...refund.depositRefundState([{ id: 'r', status: 'refunded', amount: 1000, refundedAmount: 1000 }]) }, { tone: 'refunded', refunded: 1000 });
-  assert.deepEqual({ ...refund.depositRefundState([{ id: 'p', status: 'partially_refunded', amount: 1500, refundedAmount: 500 }]) }, { tone: 'partial', refunded: 500 });
+const lines = (visit) => [...refund.visitPaymentLines({ status: 'confirmed', depositAmount: 1500, ...visit }, money)];
+const card = (status, amount, refundedAmount = 0) => ({ id: `${status}${amount}`, status, amount, refundedAmount, processor: true });
+
+test('a refunded deposit is named, in full or in part', () => {
+  assert.deepEqual(lines({ paymentStatus: 'refunded', status: 'cancelled', depositSessions: [card('refunded', 1500, 1500)] }), ['Deposit refunded · $15.00']);
+  assert.deepEqual(lines({ paymentStatus: 'deposit_paid', depositSessions: [card('partially_refunded', 1500, 500)] }), ['Deposit partly refunded · $5.00']);
+  assert.deepEqual(lines({ paymentStatus: 'refunded', depositSessions: null }), ['Refunded'], 'without payment access');
+});
+
+test('refunding a card payment taken at the chair never says the deposit went back', () => {
+  const chair = card('refunded', 3000, 3000);
+  assert.deepEqual(lines({ paymentStatus: 'deposit_paid', status: 'in_chair', depositSessions: [chair, card('captured', 1500)] }), ['Card payment refunded · $30.00', 'Deposit paid']);
+  assert.deepEqual(lines({ paymentStatus: 'deposit_paid', depositSessions: [card('refunded', 1500, 1500), card('captured', 1500)] }), ['Card payment refunded · $15.00', 'Deposit paid'], 'same amount as the deposit');
+  assert.deepEqual(lines({ paymentStatus: 'not_required', depositAmount: 0, depositSessions: [chair] }), ['Card payment refunded · $30.00'], 'a visit that never had a deposit');
+  assert.deepEqual(lines({ paymentStatus: 'refunded', status: 'completed', depositSessions: [chair] }), ['Card payment refunded · $30.00', 'Refunded'], 'its receipt was refunded too');
+  assert.deepEqual(lines({ paymentStatus: 'paid', status: 'completed', depositSessions: [chair] }), ['Card payment refunded · $30.00', 'Paid']);
+});
+
+test('a deposit with no recorded payment says so, and is not due once the visit is closed', () => {
+  for (const depositSessions of [null, []]) assert.deepEqual(lines({ paymentStatus: 'deposit_due', depositSessions }), ['Deposit due · $15.00 · none recorded']);
+  for (const status of ['cancelled', 'no_show', 'completed']) assert.deepEqual(lines({ paymentStatus: 'deposit_due', status }), ['No deposit recorded']);
+  assert.deepEqual(lines({ paymentStatus: 'deposit_due', depositAmount: 0 }), ['Deposit due · none recorded']);
+  assert.deepEqual(lines({ paymentStatus: 'deposit_paid', depositSessions: [card('captured', 1500)] }), ['Deposit paid']);
+  assert.deepEqual(lines({ paymentStatus: 'not_required', depositSessions: [] }), []);
 });
 
 test('feedback reports the verified refund, errors and unmatched results', () => {
@@ -60,13 +80,13 @@ test('board wiring: confirm dialog, mutation, and payment-permission gate', () =
   assert.match(board, /data\.canRefundDeposits \? refundableDeposit\(/);
 });
 
-test('board nits: outline button, refund state shown once, dismissable banner', () => {
+test('board nits: outline button, payment state on every screen size, dismissable banner', () => {
   const read = (file) => fs.readFileSync(path.join(root, file), 'utf8');
   const button = read('features/platform/booking/components/RefundDepositButton.tsx');
   assert.match(button, /<Pill size="sm" disabled=\{disabled\}>Refund deposit<\/Pill>/, 'same outline pill as Change');
   assert.doesNotMatch(button, /variant="flat"/);
   const board = read('features/platform/booking/screens/BookingBoardPageClient.tsx');
-  assert.match(board, /\{refundState\s*\? <p[^]*Deposit refunded[^]*: <p[^]*statusLabel\(appointment\.paymentStatus\)/, 'payment label replaced, not repeated');
+  assert.equal(board.match(/paymentLines\.map\(/g).length, 2, 'shown on wide screens and on phones');
   assert.match(board, /aria-label="Dismiss message"/);
   assert.match(board, /onOpen=\{\(\) => setMessage\(null\)\}/);
 });
