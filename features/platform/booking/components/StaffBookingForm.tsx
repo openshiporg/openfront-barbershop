@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useId, useMemo, useState, useTransition } from 'react';
+import { useEffect, useId, useMemo, useRef, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import { getAvailableTimeSlots, type StorefrontTimeSlot } from '@/features/storefront/lib/data/availability';
 import { Input } from '@/components/ui/input';
@@ -77,9 +77,16 @@ export function StaffBookingForm(props: StaffBookingFormProps) {
   const shopClock = (iso: string) => new Intl.DateTimeFormat('en-GB', { timeZone: props.timeZone, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date(iso));
   const barbers = useMemo(() => props.barbers.filter((barber) => barber.bookingEnabled !== false && (!service?.specialistIds?.length || service.specialistIds.includes(barber.id))), [props.barbers, service]);
 
+  // Enter can start a search while another is on its way; only the latest one may fill the list.
+  const latestSearch = useRef(0);
   const runSearch = () => startSearch(async () => {
+    const request = ++latestSearch.current;
     setSearchMessage('');
-    const response = await searchBookingCustomersAction(search);
+    let response: Awaited<ReturnType<typeof searchBookingCustomersAction>>;
+    try { response = await searchBookingCustomersAction(search); }
+    // Uncaught, this would replace the whole dashboard and lose the booking being entered.
+    catch { response = { success: false, error: 'Connection interrupted. Search again.', customers: [] }; }
+    if (request !== latestSearch.current) return;
     if (!response.success) { setSearchMessage(response.error || 'Customer search unavailable.'); setMatches([]); return; }
     setMatches(response.customers);
     setSearchMessage(response.customers.length ? `${response.customers.length} match${response.customers.length === 1 ? '' : 'es'} (first 10 shown).` : 'No matching customers. Refine the search or add a new customer.');
