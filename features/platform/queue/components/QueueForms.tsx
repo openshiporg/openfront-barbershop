@@ -97,7 +97,8 @@ export function AssignQueueEntryForm({ queueEntryId, currentServiceId, currentBa
   const [serviceId, setServiceId] = useState(currentServiceId || '');
   const [barberId, setBarberId] = useState(currentBarberId || '');
   const [error, setError] = useState<string | null>(null);
-  const [status, setStatus] = useState<string | null>(null);
+  // What was last saved, so the confirmation goes once the form shows another choice.
+  const [saved, setSaved] = useState<{ serviceId: string; barberId: string } | null>(null);
   const [pending, startTransition] = useTransition();
   const service = services.find((item) => item.id === serviceId);
   const barberOptions = useMemo(() => eligibleBarbers(barbers, service), [barbers, service]);
@@ -106,7 +107,7 @@ export function AssignQueueEntryForm({ queueEntryId, currentServiceId, currentBa
   const barberUnavailable = Boolean(barberId) && !barberOptions.some((item) => item.id === barberId);
 
   const submit = () => {
-    setError(null); setStatus(null);
+    setError(null); setSaved(null);
     if (!serviceId) { setError('Choose a service.'); return; }
     if (barberUnavailable) { setError('That barber is not available for this service. Choose another barber or Any barber.'); return; }
     const input = { queueEntryId, requestedServiceId: serviceId, requestedBarberId: barberId || undefined };
@@ -116,7 +117,7 @@ export function AssignQueueEntryForm({ queueEntryId, currentServiceId, currentBa
         const result = await assignQueueEntryAction(input, key);
         if (!result.success || result.data?.queueEntryId !== queueEntryId) { setError(result.error || 'The change could not be confirmed. Refresh the queue before retrying.'); return; }
         settle();
-        setStatus('Service and barber saved.');
+        setSaved({ serviceId, barberId });
       } catch {
         setError('Connection interrupted. The change may have been saved. Submit again without edits to check.');
       }
@@ -148,7 +149,7 @@ export function AssignQueueEntryForm({ queueEntryId, currentServiceId, currentBa
       </Track>
       <div aria-live="polite">
         {error && <Notice tone="alert">{error}</Notice>}
-        {status && <Notice>{status}</Notice>}
+        {saved?.serviceId === serviceId && saved.barberId === barberId && <Notice>Service and barber saved.</Notice>}
       </div>
     </div>
   );

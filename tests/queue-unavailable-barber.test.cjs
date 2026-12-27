@@ -19,7 +19,7 @@ const CUT = { id: 'cut', name: 'Cut', specialistIds: [] }, SHAVE = { id: 'shave'
 const BEARD = { id: 'beard', name: 'Beard', specialistIds: ['sam', 'lee'] };
 
 function form(props, adding = false) {
-  const slots = [], sent = [];
+  const slots = [], sent = [], replies = [];
   let index = 0;
   const jsx = (type, own) => ({ type, props: own });
   const ports = {
@@ -30,7 +30,7 @@ function form(props, adding = false) {
     'react/jsx-runtime': { jsx, jsxs: jsx }, '@/components/ui/input': { Input: 'input' }, '@/components/ui/label': { Label: 'label' },
     '@/features/platform/lib/useCommandKey': { useCommandKey: () => ({ keyFor: () => 'key', settle() {} }) },
     '@/features/platform/lib/ui': { Notice: 'p', Pill: 'button', Track: 'div', selectClass: '' },
-    '../actions/queue': { assignQueueEntryAction: async (input) => { sent.push([input.requestedServiceId, input.requestedBarberId]); return { success: true, data: { queueEntryId: 'zed' } }; },
+    '../actions/queue': { assignQueueEntryAction: async (input) => { sent.push([input.requestedServiceId, input.requestedBarberId]); return replies.length ? replies.shift() : { success: true, data: { queueEntryId: 'zed' } }; },
       createStaffQueueEntryAction: async (input) => { sent.push([input.requestedServiceId, input.requestedBarberId]); return { success: true, data: { queueEntryId: 'zed' } }; } },
   };
   const out = {};
@@ -39,7 +39,7 @@ function form(props, adding = false) {
   const select = (name) => view().find((node) => node.type === 'select' && node.props.id === `id-${name}`);
   const options = (name) => nodes(select(name)).filter((node) => node.type === 'option');
   return {
-    sent, name(value) { view().find((node) => node.props.id === 'id-name').props.onChange({ target: { value } }); },
+    sent, replies, says: () => view().filter((node) => node.type === 'p').map(text).join(), name(value) { view().find((node) => node.props.id === 'id-name').props.onChange({ target: { value } }); },
     refresh(next) { props = { ...props, ...next }; },
     options: () => options('barber').map(text),
     /** What the box reads: a select whose value matches no option falls back to its first one. */
@@ -146,4 +146,44 @@ test('Add walk-in: the next guest starts with Any barber', async () => {
   await zed.save();
   assert.equal(zed.shows('barber'), 'Any barber');
   assert.equal(zed.shows('service'), 'Decide later');
+});
+
+test('Change: "saved" is shown only while the form shows what was saved', async () => {
+  const zed = form({});
+  zed.pick('service', 'Beard');
+  assert.match(await zed.save(), /saved/);
+  zed.pick('service', 'Cut');
+  assert.equal(zed.says(), '');
+  zed.pick('service', 'Beard');
+  assert.match(zed.says(), /saved/);
+  zed.pick('barber', 'Any barber');
+  assert.equal(zed.says(), '');
+  assert.match(await zed.save(), /saved/);
+  assert.deepEqual(zed.sent, [['beard', 'sam'], ['beard', undefined]]);
+});
+
+test('Change: a choice made while another is being saved is not called saved', async () => {
+  const zed = form({});
+  let reply;
+  zed.replies.push(new Promise((resolve) => { reply = resolve; }));
+  await zed.save();
+  zed.pick('service', 'Beard');
+  reply({ success: true, data: { queueEntryId: 'zed' } });
+  await new Promise(setImmediate);
+  assert.equal(zed.says(), '');
+  assert.match(await zed.save(), /saved/);
+  assert.deepEqual(zed.sent, [['cut', 'sam'], ['beard', 'sam']]);
+});
+
+test('Change: after a refused or unconfirmed save, going back to the earlier choice does not call it saved', async () => {
+  for (const [reply, says] of [[{ success: false, error: 'Not allowed.' }, /Not allowed\./], [{ then: (_resolve, reject) => reject(new Error('offline')) }, /may have been saved\. Submit again/]]) {
+    const zed = form({});
+    await zed.save();
+    zed.replies.push(reply);
+    zed.pick('service', 'Beard');
+    assert.match(await zed.save(), says);
+    zed.pick('service', 'Cut');
+    assert.match(zed.says(), says);
+    assert.doesNotMatch(zed.says(), /barber saved/);
+  }
 });
