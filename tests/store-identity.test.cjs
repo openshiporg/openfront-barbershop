@@ -43,7 +43,11 @@ function fixture() {
   Function('exports', 'require', outputText)(out, id => ports[id] || {});
   function render(initialData = shop, initialError = null) {
     index = 0;
-    const nodes = flatten(out.StoreSettingsPageClient({ initialData, initialError, shopChoices: { success: true } }));
+    const propsIn = { initialData, initialError, shopChoices: { success: true, activeShop: { id: shop.id } } };
+    // Include the immediate rerender after a changed read.
+    out.StoreSettingsPageClient(propsIn);
+    index = 0;
+    const nodes = flatten(out.StoreSettingsPageClient(propsIn));
     const props = id => nodes.find(n => n?.props?.id === id)?.props;
     return {
       nodes, name: props('store-name'),
@@ -98,3 +102,73 @@ test('a refusal retains the draft and the original save arguments for retry', as
   }
   assert.deepEqual(calls[1], calls[0]);
 });
+
+const original = { ...shop, updatedAt: '2026-12-01T00:00:00.000Z' };
+const fresh = { ...original, name: 'Fresh', updatedAt: '2026-12-02T00:00:00.000Z' };
+
+test('a newer clean read replaces the display and expected snapshot together', async () => {
+  for (const next of [fresh, { ...fresh, name: original.name }]) {
+    const { render, calls, respond } = fixture();
+    render(original);
+    assert.equal(render(next).name.value, next.name);
+    assert.equal(render(original).name.value, next.name);
+    assert.equal(calls.length, 0);
+    render(original).name.onChange({ target: { value: 'Edited' } });
+    const saving = render(original).save();
+    assert.equal(calls[0][1], next);
+    assert.equal(calls[0][2].name, 'Edited');
+    respond({ success: false, error: 'Refused' });
+    await saving;
+  }
+});
+
+test('dirty drafts retain their expected snapshot even after a newer read', async () => {
+  const { render, calls, respond } = fixture();
+  render(original).name.onChange({ target: { value: 'Draft' } });
+  assert.equal(render(fresh).name.value, 'Draft');
+  const saving = render(fresh).save();
+  assert.equal(calls[0][1], original);
+  respond({ success: false, error: 'Refused' });
+  await saving;
+  assert.equal(render(fresh).name.value, 'Draft');
+  assert.equal(calls.length, 1);
+});
+
+test('late reads cannot roll back a more recent save confirmation', async () => {
+  const { render, calls, respond } = fixture();
+  render(original).name.onChange({ target: { value: 'Mine' } });
+  const saving = render(original).save();
+  respond({ success: true, data: { ...fresh, name: 'Mine', updatedAt: '2026-12-03T00:00:00.000Z' } });
+  await saving;
+  assert.equal(render(fresh).name.value, 'Mine');
+  assert.equal(render(fresh).status, 'Store settings saved.');
+  assert.equal(calls.length, 1);
+});
+
+for (const pending of [false, true]) {
+  test('skipped newer read fences delayed props after ' + (pending ? 'acknowledgment' : 'undo'), async () => {
+    const { render, calls, respond } = fixture();
+    const middle = { ...original, name: 'Middle', updatedAt: '2026-12-03T00:00:00.000Z' };
+    const skipped = { ...original, name: 'Latest', updatedAt: '2026-12-04T00:00:00.000Z' };
+    const later = { ...original, name: 'Later', updatedAt: '2026-12-05T00:00:00.000Z' };
+    render(original).name.onChange({ target: { value: 'Mine' } });
+    const saving = pending && render(original).save();
+    assert.equal(render(skipped).name.value, 'Mine');
+    if (saving) {
+      respond({ success: true, data: { ...fresh, name: 'Mine' } });
+      await saving;
+    } else {
+      render(skipped).name.onChange({ target: { value: original.name } });
+    }
+    for (const read of [skipped, middle, { ...skipped }]) {
+      assert.equal(render(read).name.value, pending ? 'Mine' : original.name);
+    }
+    assert.equal(render(later).name.value, 'Later');
+    assert.equal(calls.length, pending ? 1 : 0);
+    render(later).name.onChange({ target: { value: 'Edited' } });
+    const save = render(later).save();
+    assert.equal(calls.at(-1)[1], later);
+    respond({ success: false, error: 'Refused' });
+    await save;
+  });
+}

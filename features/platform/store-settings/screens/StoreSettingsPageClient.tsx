@@ -93,6 +93,14 @@ function toForm(settings: ActiveShopStorefrontSettings): FormState {
   };
 }
 
+// The settings projection includes updatedAt, unlike the public storefront type.
+function revision(settings: ActiveShopStorefrontSettings & { updatedAt?: unknown }) {
+  const value = settings.updatedAt;
+  if (typeof value !== 'string') return NaN;
+  const time = Date.parse(value);
+  return Number.isFinite(time) && new Date(time).toISOString() === value ? time : NaN;
+}
+
 const same = (left: FormState, right: FormState) => JSON.stringify(left) === JSON.stringify(right);
 
 type DayDraft = { open: boolean; start: string; end: string };
@@ -138,6 +146,31 @@ export function StoreSettingsPageClient({ initialData, initialError, shopChoices
     window.addEventListener('beforeunload', warn);
     return () => window.removeEventListener('beforeunload', warn);
   }, []);
+
+  // The page keys this editor by shop. Remember only the highest verified
+  // time, even if the corresponding values were unsafe to apply. A weak
+  // identity check prevents reconsidering the same props after a local edit.
+  const [lastRead, setLastRead] = useState(() => initialData && new WeakRef(initialData));
+  const [observed, setObserved] = useState(-Infinity);
+  if (initialData && initialData !== lastRead?.deref()) {
+    setLastRead(new WeakRef(initialData));
+    const incoming = revision(initialData);
+    if (saved && form && !initialError && initialData.id === saved.id
+      && shopChoices.success && shopChoices.activeShop?.id === saved.id
+      && incoming > observed && incoming > revision(saved)) {
+      setObserved(incoming);
+      if (!error && !isLoading && !dirty
+        && taxText === String((saved.taxRateBps ?? 0) / 100)
+        && JSON.stringify(drafts) === JSON.stringify(draftsFrom(form.hours))) {
+        const next = toForm(initialData);
+        setSaved(initialData);
+        setForm(next);
+        setDrafts(draftsFrom(next.hours));
+        setTaxText(String((next.taxRateBps ?? 0) / 100));
+        setStatus('');
+      }
+    }
+  }
 
   const shopSelector = (
     <div className="mb-6">
