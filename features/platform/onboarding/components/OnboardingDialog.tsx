@@ -26,7 +26,7 @@ export default function OnboardingDialog({ isOpen, onClose }: { isOpen: boolean;
   const [pending, startTransition] = useTransition();
   const [shop, setShop] = useState(() => ({ shopName: '', shopAddress: '', shopPhone: '', shopTimezone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'America/New_York' }));
   const { runOnboarding } = useOnboardingApi();
-  const field = (key: keyof typeof shop) => ({ id: `onboarding-${key}`, value: shop[key], onChange: (event: React.ChangeEvent<HTMLInputElement>) => setShop({ ...shop, [key]: event.target.value }) });
+  const field = (key: keyof typeof shop) => ({ id: `onboarding-${key}`, disabled: pending, value: shop[key], onChange: (event: React.ChangeEvent<HTMLInputElement>) => setShop({ ...shop, [key]: event.target.value }) });
   const run = () => { setError(null); startTransition(async () => { const result = await runOnboarding(mode, shop); if (result.success) { const credentials = result.data.stats.PractitionerCredential; setLocalFixtures(Boolean(credentials && credentials.created + credentials.reused > 0)); setComplete(true); } else setError(result.error); }); };
   return <Dialog open={isOpen} onOpenChange={open => !open && onClose()}>
     <DialogContent className="max-h-[90dvh] max-w-lg overflow-y-auto">
@@ -39,7 +39,7 @@ export default function OnboardingDialog({ isOpen, onClose }: { isOpen: boolean;
           <div className="grid gap-1.5 sm:col-span-2"><Label htmlFor="onboarding-shopName">Shop name</Label><Input {...field('shopName')} maxLength={120} autoComplete="organization" required /></div>
           <div className="grid gap-1.5 sm:col-span-2"><Label htmlFor="onboarding-shopAddress">Address</Label><Input {...field('shopAddress')} maxLength={200} autoComplete="street-address" /></div>
           <div className="grid gap-1.5"><Label htmlFor="onboarding-shopPhone">Phone</Label><Input {...field('shopPhone')} maxLength={40} type="tel" autoComplete="tel" /></div>
-          <div className="grid gap-1.5"><Label htmlFor="onboarding-shopTimezone">Timezone</Label><select id="onboarding-shopTimezone" value={shop.shopTimezone} onChange={(event) => setShop({ ...shop, shopTimezone: event.target.value })} className={`${selectClass} font-mono`}>{timeZones(shop.shopTimezone).map((zone) => <option key={zone} value={zone}>{zone}</option>)}</select></div>
+          <div className="grid gap-1.5"><Label htmlFor="onboarding-shopTimezone">Timezone</Label><select id="onboarding-shopTimezone" disabled={pending} value={shop.shopTimezone} onChange={(event) => setShop({ ...shop, shopTimezone: event.target.value })} className={`${selectClass} font-mono`}>{timeZones(shop.shopTimezone).map((zone) => <option key={zone} value={zone}>{zone}</option>)}</select></div>
         </div>
       ) : null}
       {!complete ? (
@@ -49,10 +49,11 @@ export default function OnboardingDialog({ isOpen, onClose }: { isOpen: boolean;
               key={value}
               variant="flat"
               role="radio"
+              disabled={pending}
               aria-checked={mode === value}
               tabIndex={mode === value ? 0 : -1}
               onClick={() => setMode(value)}
-              onKeyDown={(event) => { if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(event.key)) { event.preventDefault(); const next = mode === 'full' ? 'minimal' : 'full'; setMode(next); const group = event.currentTarget.parentElement; requestAnimationFrame(() => (group?.querySelector('[aria-checked="true"]') as HTMLButtonElement | null)?.focus()); } }}
+              onKeyDown={(event) => { if (!pending && ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(event.key)) { event.preventDefault(); const next = mode === 'full' ? 'minimal' : 'full'; setMode(next); const group = event.currentTarget.parentElement; requestAnimationFrame(() => (group?.querySelector('[aria-checked="true"]') as HTMLButtonElement | null)?.focus()); } }}
               className="h-11"
             >
               {BARBERSHOP_TEMPLATES[value].name}
