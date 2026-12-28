@@ -30,6 +30,9 @@ export function CatalogForm({ kind, record, options }: { kind: CatalogKind; reco
   const [categoryId, setCategoryId] = useState(record?.categoryId || '');
   const missingCategory = kind === 'service' && Boolean(categoryId) && !options.categories.some((item) => item.id === categoryId);
 
+  const unavailableLines = lines.flatMap((line, index) =>
+    options.services.some((service) => service.id === line.serviceId) ? [] : [index + 1]);
+
   const submit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (missingCategory) return;
@@ -90,6 +93,9 @@ export function CatalogForm({ kind, record, options }: { kind: CatalogKind; reco
           {kind === 'package' && (
             <fieldset className="grid gap-2 sm:col-span-2">
               <legend className="pb-1 text-sm font-medium">Visits in the package</legend>
+              {unavailableLines.length > 0 && (
+                <Notice tone="alert">Service unavailable on {unavailableLines.length === 1 ? 'line' : 'lines'} {unavailableLines.join(', ')}. The selection shown may be different. <button type="button" className="underline" onClick={() => router.refresh()}>Retry</button></Notice>
+              )}
               {lines.map((line, index) => (
                 <div key={index} className="flex items-center gap-2">
                   <select name="itemService" aria-label="Service" value={line.serviceId} onChange={(event) => setLines(lines.map((item, at) => at === index ? { ...item, serviceId: event.target.value } : item))} className={selectClass}>
@@ -111,7 +117,7 @@ export function CatalogForm({ kind, record, options }: { kind: CatalogKind; reco
       {saved && !missingCategory ? <Notice>Saved</Notice> : null}
       <div className="flex flex-wrap items-center gap-1.5">
         <Pill type="submit" variant="primary" disabled={pending || missingCategory}>{pending ? 'Saving…' : 'Save'}</Pill>
-        <PillLink href={backFor(kind, record?.id)}>{record ? 'Back' : 'Cancel'}</PillLink>
+        <PillLink href={kind === 'package' || kind === 'plan' ? '/dashboard/platform/services#svc-plans' : backFor(kind, record?.id)}>{record ? 'Back' : 'Cancel'}</PillLink>
       </div>
     </form>
   );

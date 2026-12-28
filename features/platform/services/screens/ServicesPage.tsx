@@ -144,7 +144,7 @@ export default async function ServicesPage() {
                   ]}>
                     {packages.map((pkg) => (
                       <tr key={pkg.id} className="hover:bg-muted/30">
-                        <Td className="align-middle"><Link className="font-medium underline-offset-4 hover:underline" href={edit('packages/', pkg.id)}>{pkg.name}</Link></Td>
+                        <Td className="align-middle"><Link className="font-medium underline-offset-4 hover:underline" href={edit('packages/', pkg.id)}>{pkg.name}<span className="block text-xs font-normal text-muted-foreground sm:hidden">Package</span></Link></Td>
                         <Td className="hidden align-middle text-muted-foreground sm:table-cell">Package</Td>
                         <Td className={`${num} align-middle`}>{money(pkg.price)}</Td>
                         <Td className="hidden align-middle sm:table-cell"><StatusCell tone={statusTone(pkg.status)}>{SALE[pkg.status] || pkg.status}</StatusCell></Td>
@@ -152,7 +152,7 @@ export default async function ServicesPage() {
                     ))}
                     {memberships.map((plan) => (
                       <tr key={plan.id} className="hover:bg-muted/30">
-                        <Td className="align-middle"><Link className="font-medium underline-offset-4 hover:underline" href={edit('plans/', plan.id)}>{plan.name}</Link></Td>
+                        <Td className="align-middle"><Link className="font-medium underline-offset-4 hover:underline" href={edit('plans/', plan.id)}>{plan.name}<span className="block text-xs font-normal text-muted-foreground sm:hidden">Membership</span></Link></Td>
                         <Td className="hidden align-middle text-muted-foreground sm:table-cell">Membership · {plan.includedVisits ?? 0} {(plan.includedVisits ?? 0) === 1 ? 'visit' : 'visits'}</Td>
                         <Td className={`${num} align-middle`}>{money(plan.price)}</Td>
                         <Td className="hidden align-middle sm:table-cell"><StatusCell tone={statusTone(plan.status)}>{SALE[plan.status] || plan.status}</StatusCell></Td>
