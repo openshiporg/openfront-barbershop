@@ -23,7 +23,7 @@ function header(meta?: React.ReactNode, tone?: Tone) {
 
 function RangeForm({ startDate, endDate }: { startDate?: string; endDate?: string }) {
   return (
-    <form action={`${basePath}/platform/reports`} className="flex flex-wrap items-end gap-2">
+    <form key={JSON.stringify([startDate, endDate])} autoComplete="off" action={`${basePath}/platform/reports`} className="flex flex-wrap items-end gap-2">
       <div className="grid gap-1">
         <Label htmlFor="report-start" className="text-xs text-muted-foreground">From</Label>
         <Input id="report-start" type="date" name="start" defaultValue={startDate} className="h-9 w-40 rounded-[6px] tabular-nums" />
@@ -84,12 +84,17 @@ export default async function ReportsPage({ searchParams }: PageProps) {
   if (!result.ok) {
     const message = result.kind === 'forbidden'
       ? 'Reports access restricted. Ask a shop owner to review your role.'
-      : result.kind === 'invalid' ? result.message || 'Choose a valid report range.' : 'Reports are temporarily unavailable. Refresh to try again.';
+      : result.kind === 'invalid' ? result.message || 'Choose a valid report range.' : 'Reports are temporarily unavailable.';
     return (
       <PageContainer title="Reports" header={header(undefined, 'alert')} breadcrumbs={breadcrumbs}>
         <div className="space-y-4 px-4 pb-8 md:px-6">
-          {result.kind !== 'forbidden' && <RangeForm startDate={startDate} endDate={endDate} />}
-          <Alert variant="destructive"><AlertDescription>{message}</AlertDescription></Alert>
+          {result.kind !== 'forbidden' && <RangeForm key={result.kind} startDate={startDate} endDate={endDate} />}
+          <Alert variant="destructive">
+            <AlertDescription>
+              {message}
+              {result.kind === 'unavailable' && <> <a className="underline" href="">Retry original range</a></>}
+            </AlertDescription>
+          </Alert>
         </div>
       </PageContainer>
     );
