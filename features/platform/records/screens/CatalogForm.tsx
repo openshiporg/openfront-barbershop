@@ -33,9 +33,12 @@ export function CatalogForm({ kind, record, options }: { kind: CatalogKind; reco
   const unavailableLines = lines.flatMap((line, index) =>
     options.services.some((service) => service.id === line.serviceId) ? [] : [index + 1]);
 
+  const missingService = kind === 'package' && unavailableLines.length > 0;
+
   const submit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (missingCategory) return;
+    // Never post a partial list: services and quantities are paired by index.
+    if (missingCategory || missingService) return;
     const form = new FormData(event.currentTarget);
     setError(null);
     setSaved(false);
@@ -93,12 +96,13 @@ export function CatalogForm({ kind, record, options }: { kind: CatalogKind; reco
           {kind === 'package' && (
             <fieldset className="grid gap-2 sm:col-span-2">
               <legend className="pb-1 text-sm font-medium">Visits in the package</legend>
-              {unavailableLines.length > 0 && (
-                <Notice tone="alert">Service unavailable on {unavailableLines.length === 1 ? 'line' : 'lines'} {unavailableLines.join(', ')}. The selection shown may be different. <button type="button" className="underline" onClick={() => router.refresh()}>Retry</button></Notice>
+              {missingService && (
+                <Notice tone="alert">Service unavailable on {unavailableLines.length === 1 ? 'line' : 'lines'} {unavailableLines.join(', ')}. <button type="button" className="underline" onClick={() => router.refresh()}>Retry</button></Notice>
               )}
               {lines.map((line, index) => (
                 <div key={index} className="flex items-center gap-2">
                   <select name="itemService" aria-label="Service" value={line.serviceId} onChange={(event) => setLines(lines.map((item, at) => at === index ? { ...item, serviceId: event.target.value } : item))} className={selectClass}>
+                    {unavailableLines.includes(index + 1) && <option value={line.serviceId} disabled>Service unavailable</option>}
                     {options.services.map((service) => <option key={service.id} value={service.id}>{service.name}</option>)}
                   </select>
                   <Input name="itemQuantity" aria-label="Visits" type="number" inputMode="numeric" min={1} max={50} value={line.quantity} onChange={(event) => setLines(lines.map((item, at) => at === index ? { ...item, quantity: event.target.value } : item))} className="h-9 w-20 rounded-[6px] font-mono" />
@@ -114,9 +118,9 @@ export function CatalogForm({ kind, record, options }: { kind: CatalogKind; reco
         </div>
       </Section>
       {error ? <Notice tone="alert">{error}</Notice> : null}
-      {saved && !missingCategory ? <Notice>Saved</Notice> : null}
+      {saved && !missingCategory && !missingService ? <Notice>Saved</Notice> : null}
       <div className="flex flex-wrap items-center gap-1.5">
-        <Pill type="submit" variant="primary" disabled={pending || missingCategory}>{pending ? 'Saving…' : 'Save'}</Pill>
+        <Pill type="submit" variant="primary" disabled={pending || missingCategory || missingService}>{pending ? 'Saving…' : 'Save'}</Pill>
         <PillLink href={kind === 'package' || kind === 'plan' ? '/dashboard/platform/services#svc-plans' : backFor(kind, record?.id)}>{record ? 'Back' : 'Cancel'}</PillLink>
       </div>
     </form>

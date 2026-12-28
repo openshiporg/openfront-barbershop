@@ -71,3 +71,42 @@ test('missing service is identified by line and ID, not the name of a remaining 
   assert.doesNotMatch(text(form('package', [...services].reverse())), /Service unavailable/);
   assert.doesNotMatch(text(form('plan', [])), /Service unavailable/);
 });
+
+const saveButton = tree => nodes(tree).find(n => n.props.type === 'submit');
+
+test('missing package services keep a matching unavailable choice and disable Save', () => {
+  for (const items of [record.items, [...record.items].reverse(), [{ serviceId: '', quantity: 3 }]]) {
+    for (const options of [services.slice(0, 1), []]) {
+      const tree = form('package', options, { ...record, items });
+      const selects = nodes(tree).filter(n => n.props.name === 'itemService');
+      assert.equal(selects.length, items.length);
+      for (const [i, select] of selects.entries()) {
+        const id = items[i].serviceId;
+        assert.equal(select.props.value, id);
+        const choice = nodes(select).find(n => n.type === 'option' && n.props.value === id);
+        assert.ok(choice);
+        const available = options.some(s => s.id === id);
+        assert.equal(Boolean(choice.props.disabled), !available);
+        assert.equal(text(choice), available ? 'Cut' : 'Service unavailable');
+      }
+      assert.equal(saveButton(tree).props.disabled, true);
+    }
+  }
+});
+
+test('implicit submit stops before dispatch even when just one line is missing', () => {
+  for (const options of [services.slice(0, 1), []]) {
+    const tree = form('package', options);
+    let prevented = false;
+    // This fixture fails on any state setter or transition.
+    tree.props.onSubmit({ preventDefault() { prevented = true; } });
+    assert.equal(prevented, true);
+  }
+});
+
+test('restored choices and unrelated editors are not blocked', () => {
+  assert.equal(saveButton(form('package', [...services].reverse())).props.disabled, false);
+  for (const kind of ['plan', 'product', 'service']) {
+    assert.equal(saveButton(form(kind, [])).props.disabled, false);
+  }
+});
