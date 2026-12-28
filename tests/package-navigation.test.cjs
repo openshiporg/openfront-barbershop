@@ -110,3 +110,79 @@ test('restored choices and unrelated editors are not blocked', () => {
     assert.equal(saveButton(form(kind, [])).props.disabled, false);
   }
 });
+
+// Hold the acknowledgment while the real form handles a second edit.
+function feedbackEditor() {
+  const slots = [];
+  let cursor, transition, reply, refreshes = 0;
+  const { CatalogForm } = screen('records/screens/CatalogForm', {
+    react: {
+      useState(initial) {
+        const i = cursor++;
+        if (!(i in slots)) slots[i] = typeof initial === 'function' ? initial() : initial;
+        return [slots[i], value => { slots[i] = typeof value === 'function' ? value(slots[i]) : value; }];
+      },
+      useTransition: () => [false, fn => { transition = fn(); }],
+    },
+    'next/navigation': { useRouter: () => ({ refresh() { refreshes++; }, push: assert.fail }) },
+    '@/features/platform/lib/forms': { toDollars: () => '' },
+    '../actions/catalog': { saveCatalogRecordAction: () => new Promise(resolve => { reply = resolve; }) },
+  });
+  function render(choices = services) {
+    cursor = 0;
+    return CatalogForm({ kind: 'package', record, options: { services: choices, categories: [], barbers: [] } });
+  }
+  return {
+    render,
+    submit() { render().props.onSubmit({ preventDefault() {} }); },
+    async finish(success) {
+      const before = refreshes;
+      reply({ success, error: 'Refused' });
+      await transition;
+      assert.equal(refreshes, before + Number(success));
+    },
+  };
+}
+
+const edits = {
+  field: tree => tree.props.onChangeCapture?.(),
+  status: tree => nodes(tree).find(n => n.props.label === 'Status').props.onChange('hidden'),
+  add: tree => nodes(tree).find(n => n.props.onClick && text(n) === 'Add service').props.onClick(),
+  remove: tree => nodes(tree).find(n => n.props['aria-label'] === 'Remove line 2').props.onClick(),
+};
+for (const [name, edit] of Object.entries(edits)) {
+  test('package ' + name + ' edits invalidate earlier success before and after acknowledgment', async () => {
+    for (const pending of [true, false]) {
+      const editor = feedbackEditor();
+      editor.submit();
+      if (pending) edit(editor.render());
+      await editor.finish(true);
+      if (!pending) {
+        assert.match(text(editor.render()), /Saved/);
+        edit(editor.render());
+      }
+      assert.doesNotMatch(text(editor.render()), /Saved/);
+      editor.submit();
+      await editor.finish(false);
+      assert.match(text(editor.render()), /Refused/);
+      assert.doesNotMatch(text(editor.render()), /Saved/);
+      editor.submit();
+      await editor.finish(true);
+      assert.match(text(editor.render()), /Saved/);
+    }
+  });
+}
+
+test('explicit replacement of an unavailable service cannot revive Saved', async () => {
+  const editor = feedbackEditor();
+  editor.submit();
+  await editor.finish(true);
+  const missing = editor.render([services[0]]);
+  assert.doesNotMatch(text(missing), /Saved/);
+  assert.equal(saveButton(missing).props.disabled, true);
+  missing.props.onChangeCapture?.();
+  nodes(missing).filter(n => n.props.name === 'itemService')[1].props.onChange({ target: { value: 'a' } });
+  const replaced = editor.render([services[0]]);
+  assert.equal(saveButton(replaced).props.disabled, false);
+  assert.doesNotMatch(text(replaced), /Saved/);
+});

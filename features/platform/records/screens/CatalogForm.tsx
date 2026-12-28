@@ -22,7 +22,11 @@ export function CatalogForm({ kind, record, options }: { kind: CatalogKind; reco
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
-  const [saved, setSaved] = useState(false);
+  // A delayed response confirms only the package revision that was submitted.
+  const [revision, setRevision] = useState(0);
+  const [savedRevision, setSavedRevision] = useState<number | null>(null);
+  const saved = savedRevision === revision;
+  const packageEdited = () => setRevision((current) => current + 1);
   const [status, setStatus] = useState(record?.status || 'active');
   const [barbers, setBarbers] = useState<string[]>(record?.barberIds || []);
   const [lines, setLines] = useState(() => record?.items?.length ? record.items.map((item) => ({ serviceId: item.serviceId, quantity: String(item.quantity) })) : [{ serviceId: options.services[0]?.id || '', quantity: '5' }]);
@@ -41,25 +45,28 @@ export function CatalogForm({ kind, record, options }: { kind: CatalogKind; reco
     if (missingCategory || missingService) return;
     const form = new FormData(event.currentTarget);
     setError(null);
-    setSaved(false);
+    setSavedRevision(null);
     startTransition(async () => {
       const result = await saveCatalogRecordAction(kind, record?.id || null, form);
       if (!result.success) { setError(result.error || 'This couldn’t be saved.'); return; }
       if (!record) { router.push(backFor(kind, result.id)); router.refresh(); return; }
-      setSaved(true);
+      setSavedRevision(revision);
       router.refresh();
     });
   };
 
   return (
-    <form onSubmit={submit} className="max-w-2xl space-y-6">
+    <form onSubmit={submit} onChangeCapture={kind === 'package' ? packageEdited : undefined} className="max-w-2xl space-y-6">
       <input type="hidden" name="status" value={status} />
       {barbers.map((id) => <input key={id} type="hidden" name="barberIds" value={id} />)}
       <Section title="Details">
         <div className="grid gap-4 sm:grid-cols-2">
           <div className="grid gap-1.5 sm:col-span-2">
             <span className="text-sm font-medium">Status</span>
-            <Segmented label="Status" value={status} onChange={setStatus} options={STATUS[kind].map((option) => ({ value: option.value, label: <><StatusDot tone={option.tone} className="mr-0" />{option.label}</> }))} />
+            <Segmented label="Status" value={status} onChange={(value) => {
+              if (kind === 'package' && value !== status) packageEdited();
+              setStatus(value);
+            }} options={STATUS[kind].map((option) => ({ value: option.value, label: <><StatusDot tone={option.tone} className="mr-0" />{option.label}</> }))} />
           </div>
           <Field id="catalog-name" label="Name" wide><Input id="catalog-name" name="name" defaultValue={record?.name} required maxLength={120} className="h-9 rounded-[6px]" /></Field>
           <Field id="catalog-price" label={kind === 'plan' ? 'Price per period ($)' : 'Price ($)'}><Input id="catalog-price" name="price" {...inputMoney} defaultValue={record ? toDollars(record.price) : ''} required className="h-9 rounded-[6px] font-mono" /></Field>
@@ -69,7 +76,7 @@ export function CatalogForm({ kind, record, options }: { kind: CatalogKind; reco
             <Field id="catalog-deposit" label="Deposit ($)"><Input id="catalog-deposit" name="deposit" {...inputMoney} defaultValue={record ? toDollars(record.depositAmount) : ''} placeholder="0.00" className="h-9 rounded-[6px] font-mono" /></Field>
             <Field id="catalog-bookingBufferMinutes" label="Cleanup after (min)"><Input id="catalog-bookingBufferMinutes" name="bookingBufferMinutes" type="number" inputMode="numeric" min={0} max={240} step={5} defaultValue={record?.bookingBufferMinutes ?? 10} className="h-9 rounded-[6px] font-mono" /></Field>
             <Field id="catalog-categoryId" label="Category" wide>
-              <select id="catalog-categoryId" name="categoryId" value={categoryId} onChange={(event) => { setCategoryId(event.target.value); setSaved(false); }} className={selectClass}>
+              <select id="catalog-categoryId" name="categoryId" value={categoryId} onChange={(event) => { setCategoryId(event.target.value); setSavedRevision(null); }} className={selectClass}>
                 <option value="">No category</option>
                 {missingCategory && <option value={categoryId} disabled>Category unavailable</option>}
                 {options.categories.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
@@ -106,10 +113,10 @@ export function CatalogForm({ kind, record, options }: { kind: CatalogKind; reco
                     {options.services.map((service) => <option key={service.id} value={service.id}>{service.name}</option>)}
                   </select>
                   <Input name="itemQuantity" aria-label="Visits" type="number" inputMode="numeric" min={1} max={50} value={line.quantity} onChange={(event) => setLines(lines.map((item, at) => at === index ? { ...item, quantity: event.target.value } : item))} className="h-9 w-20 rounded-[6px] font-mono" />
-                  <Pill size="sm" variant="flat" aria-label={`Remove line ${index + 1}`} disabled={lines.length === 1} onClick={() => setLines(lines.filter((_, at) => at !== index))}>Remove</Pill>
+                  <Pill size="sm" variant="flat" aria-label={`Remove line ${index + 1}`} disabled={lines.length === 1} onClick={() => { packageEdited(); setLines(lines.filter((_, at) => at !== index)); }}>Remove</Pill>
                 </div>
               ))}
-              <div><Pill size="sm" disabled={!options.services.length} onClick={() => setLines([...lines, { serviceId: options.services[0]?.id || '', quantity: '1' }])}>Add service</Pill></div>
+              <div><Pill size="sm" disabled={!options.services.length} onClick={() => { packageEdited(); setLines([...lines, { serviceId: options.services[0]?.id || '', quantity: '1' }]); }}>Add service</Pill></div>
             </fieldset>
           )}
 
