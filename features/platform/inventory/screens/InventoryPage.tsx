@@ -23,7 +23,7 @@ function status(product: StockProduct): { tone: Tone; text: string } {
   return { tone: 'off', text: 'Archived' };
 }
 
-function ProductTable({ label, products, suppliers }: { label: string; products: StockProduct[]; suppliers: Array<{ id: string; name: string }> }) {
+function ProductTable({ label, products, suppliers, filters = '' }: { label: string; filters?: string; products: StockProduct[]; suppliers: Array<{ id: string; name: string }> }) {
   return (
     <DataTable label={label} className="relative" head={[
       { label: 'Product' },
@@ -39,7 +39,7 @@ function ProductTable({ label, products, suppliers }: { label: string; products:
         return (
           <tr key={product.id} className="hover:bg-muted/30">
             <Td className="align-middle">
-              <Link href={`/dashboard/platform/inventory/${product.id}`} className="block truncate font-medium underline-offset-4 hover:underline">{product.name}</Link>
+              <Link href={`/dashboard/platform/inventory/${product.id}${filters}`} className="block truncate font-medium underline-offset-4 hover:underline">{product.name}</Link>
               <span className="block font-mono text-xs text-muted-foreground">{product.sku || 'No SKU'}</span>
             </Td>
             <Td className={`${num} align-middle font-medium ${product.low ? 'text-amber-700 dark:text-amber-400' : ''}`}>{product.inventoryTracked ? product.onHand : <span className="font-normal text-muted-foreground">Not tracked</span>}</Td>
@@ -109,7 +109,7 @@ export default async function InventoryPage({ searchParams }: { searchParams?: P
               <Pill type="submit" size="sm">Search</Pill>
             </form>
           </div>
-          {!data.products.length ? <Empty>{data.search ? `No products match “${data.search}”.` : 'No products here.'}</Empty> : <ProductTable label="Products" products={data.products} suppliers={data.suppliers} />}
+          {!data.products.length ? <Empty>{data.search ? `No products match “${data.search}”.` : 'No products here.'}</Empty> : <ProductTable label="Products" products={data.products} suppliers={data.suppliers} filters={data.status || data.search ? href(data.status) : ''} />}
         </Section>
       </div>
     </PageContainer>

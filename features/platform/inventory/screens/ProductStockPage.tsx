@@ -11,16 +11,25 @@ import { AdjustStockButton, ReceiveDeliveryButton } from '../components/Inventor
 const money = (cents?: number | null) => new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format((cents ?? 0) / 100);
 const MOVEMENT: Record<string, string> = { receive: 'Received', sale: 'Sold', return: 'Returned', waste: 'Waste', adjustment: 'Count correction' };
 
-export default async function ProductStockPage({ params }: { params: Promise<{ id: string }> }) {
+export default async function ProductStockPage({ params, searchParams }: {
+  params: Promise<{ id: string }>;
+  searchParams?: Promise<Record<string, string | string[] | undefined>>;
+}) {
   const { id } = await params;
   const data = await getProductDetailAction(id);
   if (!data) notFound();
   const { product, timezone } = data;
+  const filters = await searchParams;
+  const back = new URLSearchParams();
+  if (typeof filters?.status === 'string' && filters.status) back.set('status', filters.status);
+  if (typeof filters?.q === 'string' && filters.q) back.set('q', filters.q);
+  // Local times repeat when clocks go back. Keep the shop date and distinguish the offsets.
+  const offset = new Intl.DateTimeFormat('en-US', { timeZone: timezone, timeZoneName: 'shortOffset' });
   const tone: Tone = product.low ? 'wait' : product.status === 'active' ? 'live' : 'off';
   const activeLots = data.lots.filter((lot) => lot.status === 'active' && (lot.quantityRemaining || 0) > 0);
   const breadcrumbs = [
     { type: 'link' as const, label: 'Dashboard', href: basePath },
-    { type: 'link' as const, label: 'Inventory', href: '/dashboard/platform/inventory' },
+    { type: 'link' as const, label: 'Inventory', href: back.size ? `/dashboard/platform/inventory?${back}` : '/dashboard/platform/inventory' },
     { type: 'page' as const, label: product.name },
   ];
   const me = await getAuthenticatedUser();
@@ -67,7 +76,7 @@ export default async function ProductStockPage({ params }: { params: Promise<{ i
           )}
         </Section>
 
-        <Section id="product-ledger" title="Stock ledger" count={data.movements.length}>
+        <Section id="product-ledger" title="Stock ledger" count={data.movements.length === 50 ? 'Latest 50' : data.movements.length}>
           {!data.movements.length ? <Empty>No stock movements yet.</Empty> : (
             <DataTable label="Stock ledger" className="relative" head={[
               { label: 'When' },
@@ -79,7 +88,10 @@ export default async function ProductStockPage({ params }: { params: Promise<{ i
             ]}>
               {data.movements.map((movement) => (
                 <tr key={movement.id}>
-                  <Td className="whitespace-nowrap tabular-nums">{formatShopDateTime(movement.occurredAt, timezone)}</Td>
+                  <Td className="whitespace-nowrap tabular-nums">
+                    {formatShopDateTime(movement.occurredAt, timezone)}{' '}
+                    {offset.formatToParts(new Date(movement.occurredAt)).find((part) => part.type === 'timeZoneName')?.value}
+                  </Td>
                   <Td>{MOVEMENT[movement.movementType] || movement.movementType}</Td>
                   <Td className="hidden font-mono text-xs sm:table-cell">{movement.inventoryLot?.lotNumber || '—'}</Td>
                   <Td className="hidden max-w-64 truncate text-muted-foreground md:table-cell">{movement.reason || '—'}</Td>
