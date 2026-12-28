@@ -130,7 +130,7 @@ function feedbackEditor(kind = 'package') {
   });
   function render(choices = services) {
     cursor = 0;
-    return CatalogForm({ kind, record, options: { services: choices, categories: [], barbers: [] } });
+    return CatalogForm({ kind, record, options: { services: choices, categories: [{ id: 'Later', name: 'Hair' }], barbers: [] } });
   }
   return {
     render,
@@ -187,11 +187,27 @@ test('explicit replacement of an unavailable service cannot revive Saved', async
   assert.doesNotMatch(text(replaced), /Saved/);
 });
 
-for (const [kind, field] of ['plan', 'service', 'product'].flatMap(kind => ['name', 'description'].map(field => [kind, field]))) {
+const editorFields = {
+  service: ['name', 'description', 'durationMinutes', 'bookingBufferMinutes', 'categoryId', 'credentialRequired', 'deposit', 'price', 'image'],
+  product: ['name', 'description', 'sku', 'cost', 'productType', 'price', 'image'],
+  plan: ['name', 'description', 'billingInterval', 'includedVisits', 'discountPercent', 'price'],
+};
+for (const [kind, field] of Object.entries(editorFields).flatMap(([kind, fields]) => [...fields, 'status'].map(field => [kind, field]))) {
   test(kind + ' ' + field + ' edits invalidate only the earlier confirmation', async () => {
     for (const pending of [true, false]) {
       const editor = feedbackEditor(kind);
-      const edit = () => nodes(editor.render()).find(n => n.props.name === field).props.onChange?.({ target: { value: 'Later' } });
+      const edit = () => {
+        const tree = editor.render();
+        if (field === 'status') {
+          nodes(tree).find(n => n.props.label === 'Status').props.onChange(kind === 'plan' ? 'paused' : 'hidden');
+          return;
+        }
+        const control = nodes(tree).find(n => n.props.name === field);
+        assert.ok(control);
+        const event = { target: { name: field, value: 'Later' } };
+        tree.props.onChangeCapture?.(event);
+        control.props.onChange?.(event);
+      };
       editor.submit();
       if (pending) edit();
       await editor.finish(true);

@@ -26,9 +26,7 @@ export function CatalogForm({ kind, record, options }: { kind: CatalogKind; reco
   const [revision, setRevision] = useState(0);
   const [savedRevision, setSavedRevision] = useState<number | null>(null);
   const saved = savedRevision === revision;
-  const packageEdited = () => setRevision((current) => current + 1);
-  // Package fields already invalidate feedback through form-level capture.
-  const textEdited = record && kind !== 'package' ? packageEdited : undefined;
+  const markEdited = () => setRevision((current) => current + 1);
   const [status, setStatus] = useState(record?.status || 'active');
   const [barbers, setBarbers] = useState<string[]>(record?.barberIds || []);
   const [lines, setLines] = useState(() => record?.items?.length ? record.items.map((item) => ({ serviceId: item.serviceId, quantity: String(item.quantity) })) : [{ serviceId: options.services[0]?.id || '', quantity: '5' }]);
@@ -58,7 +56,7 @@ export function CatalogForm({ kind, record, options }: { kind: CatalogKind; reco
   };
 
   return (
-    <form onSubmit={submit} onChangeCapture={kind === 'package' ? packageEdited : undefined} className="max-w-2xl space-y-6">
+    <form onSubmit={submit} onChangeCapture={record ? markEdited : undefined} className="max-w-2xl space-y-6">
       <input type="hidden" name="status" value={status} />
       {barbers.map((id) => <input key={id} type="hidden" name="barberIds" value={id} />)}
       <Section title="Details">
@@ -66,11 +64,11 @@ export function CatalogForm({ kind, record, options }: { kind: CatalogKind; reco
           <div className="grid gap-1.5 sm:col-span-2">
             <span className="text-sm font-medium">Status</span>
             <Segmented label="Status" value={status} onChange={(value) => {
-              if (kind === 'package' && value !== status) packageEdited();
+              if (record && value !== status) markEdited();
               setStatus(value);
             }} options={STATUS[kind].map((option) => ({ value: option.value, label: <><StatusDot tone={option.tone} className="mr-0" />{option.label}</> }))} />
           </div>
-          <Field id="catalog-name" label="Name" wide><Input id="catalog-name" name="name" onChange={textEdited} defaultValue={record?.name} required maxLength={120} className="h-9 rounded-[6px]" /></Field>
+          <Field id="catalog-name" label="Name" wide><Input id="catalog-name" name="name" defaultValue={record?.name} required maxLength={120} className="h-9 rounded-[6px]" /></Field>
           <Field id="catalog-price" label={kind === 'plan' ? 'Price per period ($)' : 'Price ($)'}><Input id="catalog-price" name="price" {...inputMoney} defaultValue={record ? toDollars(record.price) : ''} required className="h-9 rounded-[6px] font-mono" /></Field>
 
           {kind === 'service' && <>
@@ -115,15 +113,15 @@ export function CatalogForm({ kind, record, options }: { kind: CatalogKind; reco
                     {options.services.map((service) => <option key={service.id} value={service.id}>{service.name}</option>)}
                   </select>
                   <Input name="itemQuantity" aria-label="Visits" type="number" inputMode="numeric" min={1} max={50} value={line.quantity} onChange={(event) => setLines(lines.map((item, at) => at === index ? { ...item, quantity: event.target.value } : item))} className="h-9 w-20 rounded-[6px] font-mono" />
-                  <Pill size="sm" variant="flat" aria-label={`Remove line ${index + 1}`} disabled={lines.length === 1} onClick={() => { packageEdited(); setLines(lines.filter((_, at) => at !== index)); }}>Remove</Pill>
+                  <Pill size="sm" variant="flat" aria-label={`Remove line ${index + 1}`} disabled={lines.length === 1} onClick={() => { markEdited(); setLines(lines.filter((_, at) => at !== index)); }}>Remove</Pill>
                 </div>
               ))}
-              <div><Pill size="sm" disabled={!options.services.length} onClick={() => { packageEdited(); setLines([...lines, { serviceId: options.services[0]?.id || '', quantity: '1' }]); }}>Add service</Pill></div>
+              <div><Pill size="sm" disabled={!options.services.length} onClick={() => { markEdited(); setLines([...lines, { serviceId: options.services[0]?.id || '', quantity: '1' }]); }}>Add service</Pill></div>
             </fieldset>
           )}
 
           {kind === 'service' || kind === 'product' ? <Field id="catalog-image" label={record?.hasImage ? 'Replace photo' : 'Photo'} wide><Input id="catalog-image" name="image" type="file" accept="image/jpeg,image/png,image/webp,image/gif,image/avif" className="h-9 rounded-[6px]" /></Field> : null}
-          <Field id="catalog-description" label="Description" wide><Textarea id="catalog-description" name="description" onChange={textEdited} defaultValue={record?.description} maxLength={2000} className="rounded-[6px]" /></Field>
+          <Field id="catalog-description" label="Description" wide><Textarea id="catalog-description" name="description" defaultValue={record?.description} maxLength={2000} className="rounded-[6px]" /></Field>
         </div>
       </Section>
       {error ? <Notice tone="alert">{error}</Notice> : null}
