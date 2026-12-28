@@ -123,9 +123,9 @@ export default async function BarbershopOperationsPage() {
     items.push({ key: 'waivers', tone: 'wait', state: 'Unsigned', item: 'Waivers', detail: `${plural(unsigned.length, 'waiver')} awaiting signature${unsigned[0]?.customer?.name ? ` · ${unsigned.map((waiver) => waiver.customer?.name).filter(Boolean).slice(0, 3).join(', ')}` : ''}`, href: `${basePath}/waiver-forms`, action: 'Open' });
   }
 
-  const waiting = (data.waitlist || []).filter((entry) => ['waiting', 'notified'].includes(entry.status));
+  const waiting = data.waitlist === null ? null : data.counts.waitlist;
   const restricted = [data.lots === null || data.products === null ? 'stock' : null, data.waitlist === null ? 'waitlist' : null, data.policies === null ? 'policies' : null, data.chairs === null ? 'chairs' : null, data.waivers === null ? 'waivers' : null].filter(Boolean);
-  const meta = [items.length ? `${plural(items.length, 'item')} need attention` : 'Nothing needs attention', waiting.length ? `${waiting.length} on the waitlist` : null].filter(Boolean).join(' · ');
+  const meta = [items.length ? `${plural(items.length, 'item')} need attention` : 'Nothing needs attention', waiting ? `${waiting} on the waitlist` : null].filter(Boolean).join(' · ');
 
   return (
     <PageContainer title="Shop operations" header={header(meta, items.some((item) => item.tone === 'alert') ? 'alert' : items.length ? 'wait' : undefined)} breadcrumbs={breadcrumbs}>
@@ -151,7 +151,7 @@ export default async function BarbershopOperationsPage() {
           {restricted.length ? <Restricted>Not shown for your role: {restricted.join(', ')}.</Restricted> : null}
         </Section>
 
-        <Section id="ops-waitlist" title="Waitlist" tone={waiting.length ? 'wait' : undefined} count={data.counts.waitlist ?? undefined} actions={<Link className="text-xs font-medium text-muted-foreground underline-offset-4 hover:text-foreground hover:underline" href={`${basePath}/waitlist-entries`}>All requests</Link>}>
+        <Section id="ops-waitlist" title="Waitlist" tone={waiting ? 'wait' : undefined} count={data.counts.waitlist ?? undefined} actions={<Link className="text-xs font-medium text-muted-foreground underline-offset-4 hover:text-foreground hover:underline" href={`${basePath}/waitlist-entries`}>All requests</Link>}>
           {data.waitlist === null ? <Restricted>Waitlist restricted for your role.</Restricted> : <>
             <WaitlistControls entries={data.waitlist} services={data.activeServices || []} barbers={data.activeBarbers || []} timeZone={timeZone} />
             {typeof data.counts.waitlist === 'number' && data.counts.waitlist > data.waitlist.length ? <p className="pt-2 text-xs text-muted-foreground"><span className="tabular-nums">{data.waitlist.length} of {data.counts.waitlist}</span> open requests shown</p> : null}

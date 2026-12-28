@@ -114,8 +114,18 @@ export function WaitlistControls({ entries, services, barbers, timeZone }: { ent
           <div><Label htmlFor={`${id}-phone`}>Phone</Label><Input id={`${id}-phone`} value={phone} inputMode="tel" onChange={(event) => setPhone(event.target.value)} className={`${field} tabular-nums`} /></div>
           <div><Label htmlFor={`${id}-date`}>Preferred date (optional)</Label><Input id={`${id}-date`} type="date" value={date} onChange={(event) => setDate(event.target.value)} className={`${field} tabular-nums`} /></div>
           <div><Label htmlFor={`${id}-time`}>Preferred time{zone ? ` (${zoneLabel(zone)})` : ''}</Label><Input id={`${id}-time`} type="time" step={300} value={time} onChange={(event) => setTime(event.target.value)} className={`${field} tabular-nums`} /></div>
-          <div><Label htmlFor={`${id}-service`}>Service</Label><select id={`${id}-service`} value={serviceId} onChange={(event) => setServiceId(event.target.value)} className={`${selectClass} mt-1`}><option value="">Any service</option>{services.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></div>
-          <div><Label htmlFor={`${id}-barber`}>Barber</Label><select id={`${id}-barber`} value={barberId} onChange={(event) => setBarberId(event.target.value)} className={`${selectClass} mt-1`}><option value="">Any barber</option>{barbers.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></div>
+          <div><Label htmlFor={`${id}-service`}>Service</Label><select id={`${id}-service`} value={serviceId} onChange={(event) => setServiceId(event.target.value)} className={`${selectClass} mt-1`}>
+            <option value="">Any service</option>
+            {serviceId && !services.some((item) => item.id === serviceId) && (
+              <option value={serviceId} disabled>Service unavailable</option>
+            )}
+            {services.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></div>
+          <div><Label htmlFor={`${id}-barber`}>Barber</Label><select id={`${id}-barber`} value={barberId} onChange={(event) => setBarberId(event.target.value)} className={`${selectClass} mt-1`}>
+            <option value="">Any barber</option>
+            {barberId && !barbers.some((item) => item.id === barberId) && (
+              <option value={barberId} disabled>Barber unavailable</option>
+            )}
+            {barbers.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></div>
         </div>
         <div className="flex flex-wrap items-center gap-1.5">
           <Pill variant="primary" disabled={pendingTarget === 'create'} onClick={add}>{pendingTarget === 'create' ? 'Adding…' : 'Add to waitlist'}</Pill>
