@@ -60,6 +60,8 @@ export function WorkforceControls({ barberId, chairId, chairLabel, bare = false,
   const scope = barberId ? `barber:${barberId}` : 'shop';
   const { keyFor, settle } = useCommandKey(`workforce:${scope}`);
   const [kind, setKind] = useState<Kind>(barberId ? 'shift' : 'shop_closure');
+  const [selectedChair, setSelectedChair] = useState(chairId);
+  const [chairReset, setChairReset] = useState(false);
   const [start, setStart] = useState('');
   const [end, setEnd] = useState('');
   const [reason, setReason] = useState('');
@@ -72,12 +74,20 @@ export function WorkforceControls({ barberId, chairId, chairLabel, bare = false,
   const orderError = startTime.iso && endTime.iso && endTime.iso <= startTime.iso ? 'End must be after start.' : null;
   const validWindow = Boolean(startTime.iso && endTime.iso && !orderError);
   const busy = pending || pendingTarget !== null;
+  // A roster refresh can reassign the same barber while this drawer is open.
+  // Never carry a chair block over to the replacement chair or an empty target.
+  if (kind === 'chair_unavailable' && selectedChair !== chairId) {
+    setChairReset(true);
+    setKind('shift');
+    setStart(''); setEnd(''); setReason('');
+  }
   const needsReason = kind !== 'shift';
   const missing = !start || !end ? 'Enter a start and end.' : needsReason && !reason.trim() ? 'Enter a reason.' : null;
 
   const execute = (target: string, body: unknown, command: (key: string) => Promise<CommandResult>, success: string) => {
     const key = keyFor(body, target);
     setMessage(null);
+    setChairReset(false);
     setPendingTarget(target);
     begin(async () => {
       try {
@@ -118,7 +128,8 @@ export function WorkforceControls({ barberId, chairId, chairLabel, bare = false,
 
   return <div className={bare ? 'space-y-5' : 'mt-4 space-y-5 border-t pt-4'}>
     <div className="space-y-3">
-      {choices.length ? <Segmented label="What to add" value={kind} options={choices} onChange={(value) => { setKind(value); setMessage(null); }} disabled={busy} className="grid w-full grid-cols-2 sm:inline-flex [&>*]:flex-1 [&>*]:border-l-0 sm:[&>*+*]:border-l" /> : null}
+      {chairReset && <Notice tone="alert">Chair assignment changed. The chair block fields were cleared.</Notice>}
+      {choices.length ? <Segmented label="What to add" value={kind} options={choices} onChange={(value) => { setKind(value); setSelectedChair(chairId); setChairReset(false); setMessage(null); }} disabled={busy} className="grid w-full grid-cols-2 sm:inline-flex [&>*]:flex-1 [&>*]:border-l-0 sm:[&>*+*]:border-l" /> : null}
       <div className="grid gap-3 sm:grid-cols-2">
         <div>
           <Label htmlFor={`${id}-start`} className="text-xs text-muted-foreground">Starts ({zone})</Label>

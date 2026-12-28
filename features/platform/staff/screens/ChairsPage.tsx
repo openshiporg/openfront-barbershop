@@ -15,11 +15,11 @@ const statusText: Record<string, string> = { active: 'In service', maintenance: 
 
 export default async function ChairsPage() {
   const data = await getChairsAction();
-  const header = <PageHeader title="Chairs" meta={data ? `${data.chairs.filter((chair) => chair.status === 'active').length} of ${data.chairs.length} in service` : undefined} actions={<div className="flex flex-wrap items-center gap-1.5"><PillLink href="/dashboard/platform/staff">Barbers</PillLink>{data ? <NewChairButton /> : null}</div>} />;
+  const header = <PageHeader title="Chairs" meta={data?.chairs.length ? `${data.chairs.filter((chair) => chair.status === 'active').length} of ${data.chairs.length} in service` : undefined} actions={<div className="flex flex-wrap items-center gap-1.5"><PillLink href="/dashboard/platform/staff">Barbers</PillLink>{data ? <NewChairButton /> : null}</div>} />;
   return (
     <PageContainer title="Chairs" header={header} breadcrumbs={breadcrumbs}>
       <div className="px-4 pb-24 md:px-6">
-        {!data ? <Notice tone="alert">Select an active shop first.</Notice> : !data.chairs.length ? <Empty>No chairs yet.</Empty> : (
+        {!data ? <Notice tone="alert">Select an active shop first.</Notice> : !data.chairs.length ? <Empty>No chairs to display. <a className="underline" href="/dashboard/platform/staff/chairs">Retry</a></Empty> : (
           <DataTable label="Chairs" className="relative" head={[
             { label: 'Chair' },
             { label: 'Barbers' },

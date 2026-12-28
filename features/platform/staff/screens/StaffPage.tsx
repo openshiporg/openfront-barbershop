@@ -75,7 +75,7 @@ export default async function StaffPage() {
     return (
       <PageContainer title="Barbers & schedules" header={header({ tone: 'alert' })} breadcrumbs={breadcrumbs}>
         <div className="px-4 pb-8 md:px-6">
-          <Alert variant="destructive"><AlertDescription>{result?.error || response.error || 'The staff roster is temporarily unavailable. Refresh to try again.'}</AlertDescription></Alert>
+          <Alert variant="destructive"><AlertDescription>{result?.error || response.error || 'The staff roster is temporarily unavailable.'} <a className="underline" href="/dashboard/platform/staff">Retry</a></AlertDescription></Alert>
         </div>
       </PageContainer>
     );
