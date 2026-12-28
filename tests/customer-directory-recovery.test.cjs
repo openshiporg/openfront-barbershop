@@ -20,19 +20,68 @@ const imports = {
       : runtime.jsx(type, props, key),
   },
 };
-function load(fileName) {
+function load(fileName, ports = imports) {
   const out = ts.transpileModule(readFileSync(fileName, 'utf8'), {
     fileName, reportDiagnostics: true,
     compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX },
   });
   assert.deepEqual(out.diagnostics, []);
   const mod = {};
-  Function('exports', 'require', out.outputText)(mod, name => imports[name] || {});
+  Function('exports', 'require', out.outputText)(mod, name => ports[name] || {});
   return mod;
 }
 imports['@/features/platform/lib/ui'] = load('features/platform/lib/ui.tsx');
 const { CustomersPageClient } = load('features/platform/customers/screens/CustomersPageClient.tsx');
 const route = '/dashboard/platform/customers';
+
+async function directory(params, result) {
+  const Page = load('features/platform/customers/screens/CustomersPage.tsx', {
+    ...imports,
+    '../actions/customers': { getCustomerHistoryData: async () => result },
+    './CustomersPageClient': { CustomersPageClient },
+    '@/features/dashboard/components/PageContainer': { PageContainer: ({ children }) => children },
+    '@/components/ui/alert': { Alert: 'div', AlertDescription: 'div' },
+  }).default;
+  const page = await Page({ searchParams: Promise.resolve(params) });
+  return renderToStaticMarkup(page);
+}
+
+const sameName = id => ({ id, firstName: 'Alex', lastName: 'Lee', email: id + '@example.invalid', status: 'active' });
+function response(ids, requestedCustomerId = null) {
+  return { success: true, data: {
+    customers: ids.map(sameName), requestedCustomerId, timeZone: 'UTC', page: 1, pageSize: 25,
+    total: ids.length - (requestedCustomerId ? 1 : 0),
+  } };
+}
+
+test('an absent profile link never opens the first same-name match', async () => {
+  const html = await directory({ q: 'Alex', customer: 'b' }, response(['a']));
+  assert.match(html, /a@example.invalid/);
+  assert.match(html, /requested customer is unavailable/);
+  assert.match(html, /aria-pressed="false"/);
+  assert.doesNotMatch(html, /<output>/);
+  assert.match(html, /href="">Retry/);
+});
+
+test('ordinary, explicitly requested, and off-page profiles resolve by ID', async () => {
+  const both = response(['a', 'b']);
+  assert.match(await directory({}, both), /<output>a<[/]output>/);
+  assert.match(await directory({ customer: 'b' }, both), /<output>b<[/]output>/);
+  const pinned = await directory({ q: 'other', customer: 'b' }, response(['b'], 'b'));
+  assert.match(pinned, /<output>b<[/]output>/);
+  assert.match(pinned, /No customers match/);
+  assert.doesNotMatch(pinned, /Add a customer/);
+});
+
+test('temporary read failures retry the current address, not an empty or forbidden page', async () => {
+  const params = { q: 'Alex + Lee', page: '2', customer: 'b' };
+  const failed = await directory(params, { success: false, kind: 'unavailable', error: 'Offline' });
+  assert.match(failed, /href="">Retry/);
+  assert.doesNotMatch(failed, /No customers|<output>/);
+  const blocked = await directory(params, { success: false, kind: 'forbidden' });
+  assert.match(blocked, /do not have access/);
+  assert.doesNotMatch(blocked, /Retry/);
+});
 function show(page, total, search = 'A+B & C', planSearch = '', requestedCustomerId = null) {
   const offset = (page - 1) * 25;
   const customers = Array.from({ length: Math.min(25, Math.max(0, total - offset)) },

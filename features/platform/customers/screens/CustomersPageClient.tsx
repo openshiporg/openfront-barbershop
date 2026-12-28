@@ -36,6 +36,7 @@ type CustomersPageClientProps = {
   search: string;
   planSearch: string;
   initialCustomerId: string;
+  missingCustomer?: boolean;
   merged?: boolean;
   openMerge?: boolean;
 };
@@ -109,7 +110,7 @@ function ViewAll({ href, label }: { href: string; label: string }) {
   return <Link href={href} className="text-xs font-medium text-primary underline-offset-4 hover:underline">{label}</Link>;
 }
 
-export function CustomersPageClient({ data, search, planSearch, initialCustomerId, merged, openMerge }: CustomersPageClientProps) {
+export function CustomersPageClient({ data, search, planSearch, initialCustomerId, missingCustomer, merged, openMerge }: CustomersPageClientProps) {
   const [selectedId, setSelectedId] = useState(initialCustomerId);
   const { customers, timeZone, page, pageSize, total } = data;
   // Never fall back to another customer when the selection disappears.
@@ -166,6 +167,9 @@ export function CustomersPageClient({ data, search, planSearch, initialCustomerI
                   </Link>
                 </li>
               )}
+              {data.requestedCustomerId && total === 0 && (
+                <li className="px-3 py-6 text-sm text-muted-foreground">{search ? `No customers match “${search}”.` : 'No other customers to display.'}</li>
+              )}
               {!customers.length && !pastEnd && (
                 <li className="px-3 py-6 text-sm text-muted-foreground">
                   {search ? <>No customers match “{search}”.</> : <>No customers yet.</>} <Link className="font-medium text-foreground underline underline-offset-4" href="/dashboard/platform/customers/new">Add a customer</Link>
@@ -181,7 +185,7 @@ export function CustomersPageClient({ data, search, planSearch, initialCustomerI
         <section id="customer-detail" aria-label={selected ? `Customer details: ${fullName(selected)}` : 'Customer details'} className="min-w-0">
           {selected
             ? <CustomerDetail key={selected.id} customer={selected} data={data} search={search} planSearch={planSearch} merged={merged && selected.id === initialCustomerId} openMerge={openMerge && selected.id === initialCustomerId} />
-            : <div className="rounded-[6px] border border-dashed px-4 py-8 text-center text-sm text-muted-foreground">{customers.length ? 'Choose a customer.' : 'No customer selected.'}</div>}
+            : <div className="rounded-[6px] border border-dashed px-4 py-8 text-center text-sm text-muted-foreground">{missingCustomer && !selectedId ? <>The requested customer is unavailable. <a className="underline" href="">Retry</a></> : customers.length ? 'Choose a customer.' : 'No customer selected.'}</div>}
         </section>
       </div>
     </div>

@@ -40,6 +40,7 @@ export default async function CustomersPage({ searchParams }: PageProps) {
               {response.kind === 'forbidden'
                 ? 'You do not have access to customer records for the active shop. Ask a shop owner or manager to review your access.'
                 : `Customer records could not be loaded: ${response.error}`}
+              {response.kind === 'unavailable' && <> <a className="underline" href="">Retry</a></>}
             </AlertDescription>
           </Alert>
         </div>
@@ -48,11 +49,14 @@ export default async function CustomersPage({ searchParams }: PageProps) {
   }
 
   const data = response.data;
-  const initialCustomerId = data.requestedCustomerId || (customerId && data.customers.some((customer) => customer.id === customerId) ? customerId : data.customers[0]?.id || '');
+  // An explicit profile link must never open a different customer, even a same-name match.
+  const missingCustomer = Boolean(customerId) && !data.customers.some((customer) => customer.id === customerId);
+  const initialCustomerId = missingCustomer ? '' : customerId || data.customers[0]?.id || '';
   return (
     <PageContainer title="Customers" header={customersHeader} breadcrumbs={breadcrumbs}>
       <CustomersPageClient
-        key={initialCustomerId}
+        key={missingCustomer ? `missing:${customerId}` : `profile:${initialCustomerId}`}
+        missingCustomer={missingCustomer}
         data={data}
         search={search}
         planSearch={planSearch}
