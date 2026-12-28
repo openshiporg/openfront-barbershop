@@ -112,7 +112,7 @@ test('restored choices and unrelated editors are not blocked', () => {
 });
 
 // Hold the acknowledgment while the real form handles a second edit.
-function feedbackEditor() {
+function feedbackEditor(kind = 'package') {
   const slots = [];
   let cursor, transition, reply, refreshes = 0;
   const { CatalogForm } = screen('records/screens/CatalogForm', {
@@ -130,7 +130,7 @@ function feedbackEditor() {
   });
   function render(choices = services) {
     cursor = 0;
-    return CatalogForm({ kind: 'package', record, options: { services: choices, categories: [], barbers: [] } });
+    return CatalogForm({ kind, record, options: { services: choices, categories: [], barbers: [] } });
   }
   return {
     render,
@@ -186,3 +186,27 @@ test('explicit replacement of an unavailable service cannot revive Saved', async
   assert.equal(saveButton(replaced).props.disabled, false);
   assert.doesNotMatch(text(replaced), /Saved/);
 });
+
+for (const field of ['name', 'description']) {
+  test('membership plan ' + field + ' edits invalidate only the earlier confirmation', async () => {
+    for (const pending of [true, false]) {
+      const editor = feedbackEditor('plan');
+      const edit = () => nodes(editor.render()).find(n => n.props.name === field).props.onChange?.({ target: { value: 'Later' } });
+      editor.submit();
+      if (pending) edit();
+      await editor.finish(true);
+      if (!pending) {
+        assert.match(text(editor.render()), /Saved/);
+        edit();
+      }
+      assert.doesNotMatch(text(editor.render()), /Saved/);
+      editor.submit();
+      await editor.finish(false);
+      assert.match(text(editor.render()), /Refused/);
+      assert.doesNotMatch(text(editor.render()), /Saved/);
+      editor.submit();
+      await editor.finish(true);
+      assert.match(text(editor.render()), /Saved/);
+    }
+  });
+}

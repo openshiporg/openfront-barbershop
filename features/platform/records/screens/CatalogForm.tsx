@@ -22,11 +22,12 @@ export function CatalogForm({ kind, record, options }: { kind: CatalogKind; reco
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
-  // A delayed response confirms only the package revision that was submitted.
+  // A delayed response confirms only the revision that was submitted.
   const [revision, setRevision] = useState(0);
   const [savedRevision, setSavedRevision] = useState<number | null>(null);
   const saved = savedRevision === revision;
   const packageEdited = () => setRevision((current) => current + 1);
+  const planTextEdited = kind === 'plan' && record ? packageEdited : undefined;
   const [status, setStatus] = useState(record?.status || 'active');
   const [barbers, setBarbers] = useState<string[]>(record?.barberIds || []);
   const [lines, setLines] = useState(() => record?.items?.length ? record.items.map((item) => ({ serviceId: item.serviceId, quantity: String(item.quantity) })) : [{ serviceId: options.services[0]?.id || '', quantity: '5' }]);
@@ -68,7 +69,7 @@ export function CatalogForm({ kind, record, options }: { kind: CatalogKind; reco
               setStatus(value);
             }} options={STATUS[kind].map((option) => ({ value: option.value, label: <><StatusDot tone={option.tone} className="mr-0" />{option.label}</> }))} />
           </div>
-          <Field id="catalog-name" label="Name" wide><Input id="catalog-name" name="name" defaultValue={record?.name} required maxLength={120} className="h-9 rounded-[6px]" /></Field>
+          <Field id="catalog-name" label="Name" wide><Input id="catalog-name" name="name" onChange={planTextEdited} defaultValue={record?.name} required maxLength={120} className="h-9 rounded-[6px]" /></Field>
           <Field id="catalog-price" label={kind === 'plan' ? 'Price per period ($)' : 'Price ($)'}><Input id="catalog-price" name="price" {...inputMoney} defaultValue={record ? toDollars(record.price) : ''} required className="h-9 rounded-[6px] font-mono" /></Field>
 
           {kind === 'service' && <>
@@ -121,7 +122,7 @@ export function CatalogForm({ kind, record, options }: { kind: CatalogKind; reco
           )}
 
           {kind === 'service' || kind === 'product' ? <Field id="catalog-image" label={record?.hasImage ? 'Replace photo' : 'Photo'} wide><Input id="catalog-image" name="image" type="file" accept="image/jpeg,image/png,image/webp,image/gif,image/avif" className="h-9 rounded-[6px]" /></Field> : null}
-          <Field id="catalog-description" label="Description" wide><Textarea id="catalog-description" name="description" defaultValue={record?.description} maxLength={2000} className="rounded-[6px]" /></Field>
+          <Field id="catalog-description" label="Description" wide><Textarea id="catalog-description" name="description" onChange={planTextEdited} defaultValue={record?.description} maxLength={2000} className="rounded-[6px]" /></Field>
         </div>
       </Section>
       {error ? <Notice tone="alert">{error}</Notice> : null}
