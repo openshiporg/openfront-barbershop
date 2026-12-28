@@ -41,6 +41,7 @@ function form(props, adding = false) {
   return {
     sent, replies, draft() { view(); return draft; }, says: () => view().filter((node) => node.type === 'p').map(text).join(), name(value) { view().find((node) => node.props.id === 'id-name').props.onChange({ target: { value } }); },
     refresh(next) { props = { ...props, ...next }; },
+    selectedService: () => options('service').find((node) => node.props.value === select('service').props.value)?.props,
     options: () => options('barber').map(text),
     /** What the box reads: a select whose value matches no option falls back to its first one. */
     shows(name) { const list = options(name), { value } = select(name).props; return text(list.find((node) => node.props.value === value) ?? list[0]); },
@@ -102,6 +103,35 @@ test('available, unset and re-chosen barbers behave as before', async () => {
 });
 
 /** The guest wants Sam and a cut, in either form. */
+for (const adding of [true, false]) {
+  test(`${adding ? 'Add' : 'Change'}: a removed service stays visible until staff choose a replacement`, async () => {
+    const guest = form({}, adding);
+    if (adding) guest.name('Alex Kim');
+    guest.pick('service', 'Beard');
+    guest.refresh({ services: [CUT] });
+    assert.equal(guest.shows('service'), 'Service (unavailable)');
+    assert.equal(guest.selectedService().disabled, true);
+    assert.equal(guest.selectedService().value, 'beard');
+    assert.deepEqual(guest.sent, []);
+    assert.equal(guest.shows('barber'), adding ? 'Any barber' : 'Sam · Chair 1');
+    guest.refresh({ services: [CUT, BEARD] });
+    assert.equal(guest.shows('service'), 'Beard');
+    guest.refresh({ services: [CUT] });
+    guest.pick('service', adding ? 'Decide later' : 'Cut');
+    await guest.save();
+    assert.deepEqual(guest.sent, [adding ? [undefined, undefined] : ['cut', 'sam']]);
+  });
+}
+
+test('Change: a saved choice is not confirmed alongside an unavailable service or barber', async () => {
+  const guest = form({});
+  assert.match(await guest.save(), /barber saved/);
+  guest.refresh({ services: [BEARD] });
+  assert.doesNotMatch(guest.says(), /barber saved/);
+  guest.refresh({ services: [CUT], barbers: [LEE] });
+  assert.doesNotMatch(guest.says(), /barber saved/);
+});
+
 function wantsSam(adding) {
   const zed = form({}, adding);
   if (adding) { zed.name('Zed'); zed.pick('service', 'Cut'); zed.pick('barber', 'Sam'); }

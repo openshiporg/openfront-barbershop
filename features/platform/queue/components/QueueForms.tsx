@@ -74,6 +74,7 @@ export function AddWalkInForm({ services, barbers, onSaving, onClose }: { servic
           <Label htmlFor={`${id}-service`}>Service</Label>
           <select id={`${id}-service`} className={selectClass} value={serviceId} onChange={(event) => setServiceId(event.target.value)}>
             <option value="">Decide later</option>
+            {serviceId && !service && <option value={serviceId} disabled>Service (unavailable)</option>}
             {services.map((item) => <option key={item.id} value={item.id}>{item.name || 'Service'}</option>)}
           </select>
         </div>
@@ -146,6 +147,7 @@ export function AssignQueueEntryForm({ queueEntryId, currentServiceId, currentBa
           <Label htmlFor={`${id}-service`}>Service</Label>
           <select id={`${id}-service`} className={selectClass} value={serviceId} onChange={(event) => setServiceId(event.target.value)}>
             <option value="">Choose a service</option>
+            {serviceId && !service && <option value={serviceId} disabled>Service (unavailable)</option>}
             {services.map((item) => <option key={item.id} value={item.id}>{item.name || 'Service'}</option>)}
           </select>
         </div>
@@ -164,7 +166,7 @@ export function AssignQueueEntryForm({ queueEntryId, currentServiceId, currentBa
       </Track>
       <div aria-live="polite">
         {error && <Notice tone="alert">{error}</Notice>}
-        {saved?.serviceId === serviceId && saved.barberId === barberId && <Notice>Service and barber saved.</Notice>}
+        {service && !barberUnavailable && saved?.serviceId === serviceId && saved.barberId === barberId && <Notice>Service and barber saved.</Notice>}
       </div>
     </div>
   );
