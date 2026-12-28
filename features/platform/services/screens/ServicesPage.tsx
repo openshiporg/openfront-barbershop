@@ -61,7 +61,7 @@ export default async function ServicesPage() {
     return (
       <PageContainer title="Services & packages" header={header('alert')} breadcrumbs={breadcrumbs}>
         <div className="px-4 pb-8 md:px-6">
-          <Alert variant="destructive"><AlertDescription>{result?.error || response.error || 'The service catalog is temporarily unavailable. Refresh to try again.'}</AlertDescription></Alert>
+          <Alert variant="destructive"><AlertDescription>{result?.error || response.error || 'The service catalog is temporarily unavailable.'} <a className="underline" href="/dashboard/platform/services">Retry</a></AlertDescription></Alert>
         </div>
       </PageContainer>
     );

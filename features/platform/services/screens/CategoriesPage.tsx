@@ -17,7 +17,7 @@ export default async function CategoriesPage() {
   return (
     <PageContainer title="Menu categories" header={header} breadcrumbs={breadcrumbs}>
       <div className="px-4 pb-24 md:px-6">
-        {!data ? <Notice tone="alert">Select an active shop first.</Notice> : !data.categories.length ? <Empty>No categories yet.</Empty> : (
+        {!data ? <Notice tone="alert">Select an active shop first.</Notice> : !data.categories.length ? <Empty>No categories to display. <a className="underline" href="/dashboard/platform/services/categories">Retry</a></Empty> : (
           <DataTable label="Menu categories" className="relative" head={[
             { label: 'Order', className: 'w-16 text-right' },
             { label: 'Category' },

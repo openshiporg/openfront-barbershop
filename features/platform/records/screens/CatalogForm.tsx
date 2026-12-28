@@ -27,8 +27,12 @@ export function CatalogForm({ kind, record, options }: { kind: CatalogKind; reco
   const [barbers, setBarbers] = useState<string[]>(record?.barberIds || []);
   const [lines, setLines] = useState(() => record?.items?.length ? record.items.map((item) => ({ serviceId: item.serviceId, quantity: String(item.quantity) })) : [{ serviceId: options.services[0]?.id || '', quantity: '5' }]);
 
+  const [categoryId, setCategoryId] = useState(record?.categoryId || '');
+  const missingCategory = kind === 'service' && Boolean(categoryId) && !options.categories.some((item) => item.id === categoryId);
+
   const submit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    if (missingCategory) return;
     const form = new FormData(event.currentTarget);
     setError(null);
     setSaved(false);
@@ -58,7 +62,14 @@ export function CatalogForm({ kind, record, options }: { kind: CatalogKind; reco
             <Field id="catalog-durationMinutes" label="Time in chair (min)"><Input id="catalog-durationMinutes" name="durationMinutes" type="number" inputMode="numeric" min={5} max={480} step={5} defaultValue={record?.durationMinutes ?? 30} required className="h-9 rounded-[6px] font-mono" /></Field>
             <Field id="catalog-deposit" label="Deposit ($)"><Input id="catalog-deposit" name="deposit" {...inputMoney} defaultValue={record ? toDollars(record.depositAmount) : ''} placeholder="0.00" className="h-9 rounded-[6px] font-mono" /></Field>
             <Field id="catalog-bookingBufferMinutes" label="Cleanup after (min)"><Input id="catalog-bookingBufferMinutes" name="bookingBufferMinutes" type="number" inputMode="numeric" min={0} max={240} step={5} defaultValue={record?.bookingBufferMinutes ?? 10} className="h-9 rounded-[6px] font-mono" /></Field>
-            <Field id="catalog-categoryId" label="Category" wide><select id="catalog-categoryId" name="categoryId" defaultValue={record?.categoryId || ''} className={selectClass}><option value="">No category</option>{options.categories.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></Field>
+            <Field id="catalog-categoryId" label="Category" wide>
+              <select id="catalog-categoryId" name="categoryId" value={categoryId} onChange={(event) => { setCategoryId(event.target.value); setSaved(false); }} className={selectClass}>
+                <option value="">No category</option>
+                {missingCategory && <option value={categoryId} disabled>Category unavailable</option>}
+                {options.categories.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
+              </select>
+              {missingCategory && <Notice tone="alert">Selected category unavailable. <button type="button" className="underline" onClick={() => router.refresh()}>Retry</button></Notice>}
+            </Field>
             <CheckList label="Barbers" options={options.barbers} value={barbers} onChange={setBarbers} empty="Any barber" />
             <label className="flex items-center gap-2 text-sm sm:col-span-2"><input type="checkbox" name="credentialRequired" defaultChecked={record?.credentialRequired} className="size-4" />Licensed service: book only with a credentialed barber</label>
             {record?.waiverRequired ? <p className="text-xs text-muted-foreground sm:col-span-2"><StatusDot tone="wait" />Waiver required</p> : null}
@@ -97,9 +108,9 @@ export function CatalogForm({ kind, record, options }: { kind: CatalogKind; reco
         </div>
       </Section>
       {error ? <Notice tone="alert">{error}</Notice> : null}
-      {saved ? <Notice>Saved</Notice> : null}
+      {saved && !missingCategory ? <Notice>Saved</Notice> : null}
       <div className="flex flex-wrap items-center gap-1.5">
-        <Pill type="submit" variant="primary" disabled={pending}>{pending ? 'Saving…' : 'Save'}</Pill>
+        <Pill type="submit" variant="primary" disabled={pending || missingCategory}>{pending ? 'Saving…' : 'Save'}</Pill>
         <PillLink href={backFor(kind, record?.id)}>{record ? 'Back' : 'Cancel'}</PillLink>
       </div>
     </form>

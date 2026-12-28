@@ -29,8 +29,11 @@ export function NewRecordForm({ kind, options }: { kind: RecordKind; options: Re
   const [picked, setPicked] = useState<string[]>([]);
   const bind = (key: string) => ({ id: `record-${key}`, name: key, value: form[key] || '', onChange: (event: { target: { value: string } }) => setForm({ ...form, [key]: event.target.value }) });
 
+  const missingCategory = kind === 'service' && Boolean(form.categoryId) && !options.categories.some((item) => item.id === form.categoryId);
+
   const submit = (event: FormEvent) => {
     event.preventDefault();
+    if (missingCategory) return;
     setError(null);
     startTransition(async () => {
       const chair = options.chairs.find((item) => item.id === form.chairId);
@@ -53,7 +56,14 @@ export function NewRecordForm({ kind, options }: { kind: RecordKind; options: Re
         <div className="grid gap-4 sm:grid-cols-2">
           {kind === 'service' && <>
             <Field id="record-name" label="Name" wide><Input {...bind('name')} required maxLength={120} className="h-9 rounded-[6px]" /></Field>
-            <Field id="record-categoryId" label="Category"><select {...bind('categoryId')} className={selectClass}><option value="">No category</option>{options.categories.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></Field>
+            <Field id="record-categoryId" label="Category" wide>
+              <select {...bind('categoryId')} className={selectClass}>
+                <option value="">No category</option>
+                {missingCategory && <option value={form.categoryId} disabled>Category unavailable</option>}
+                {options.categories.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
+              </select>
+              {missingCategory && <Notice tone="alert">Selected category unavailable. <button type="button" className="underline" onClick={() => router.refresh()}>Retry</button></Notice>}
+            </Field>
             <Field id="record-status" label="Online"><select {...bind('status')} className={selectClass}><option value="active">Shown on storefront</option><option value="hidden">Hidden</option></select></Field>
             <Field id="record-durationMinutes" label="Time in chair (min)"><Input {...bind('durationMinutes')} type="number" inputMode="numeric" min={5} max={480} step={5} required className="h-9 rounded-[6px] font-mono" /></Field>
             <Field id="record-price" label="Price ($)"><Input {...bind('price')} {...money} required className="h-9 rounded-[6px] font-mono" /></Field>
@@ -86,7 +96,7 @@ export function NewRecordForm({ kind, options }: { kind: RecordKind; options: Re
       </Section>
       {error ? <Notice tone="alert">{error}</Notice> : null}
       <div className="flex flex-wrap items-center gap-1.5">
-        <Pill type="submit" variant="primary" disabled={pending}>{pending ? 'Saving…' : 'Save'}</Pill>
+        <Pill type="submit" variant="primary" disabled={pending || missingCategory}>{pending ? 'Saving…' : 'Save'}</Pill>
         <PillLink href={RECORD_RETURN[kind]}>Cancel</PillLink>
       </div>
     </form>
