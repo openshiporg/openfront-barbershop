@@ -62,7 +62,18 @@ export default async function InventoryPage({ searchParams }: { searchParams?: P
   // Adding a product lives under Services; a role that cannot open Services is not offered the button.
   const canAddProducts = canUsePlatformPage((me.success ? me.data?.authenticatedItem : null) as PageAccessUser, 'services');
   const actions = <div className="flex flex-wrap items-center gap-1.5"><PillLink href="/dashboard/platform/inventory/suppliers">Suppliers</PillLink>{canAddProducts ? <PillLink variant="primary" href="/dashboard/platform/services/new-product">New product</PillLink> : null}</div>;
-  if (!data) return <PageContainer title="Inventory" header={<PageHeader title="Inventory" tone="alert" meta="Inventory couldn’t load" actions={actions} />} breadcrumbs={breadcrumbs}><div className="px-4 pb-8 md:px-6"><Notice tone="alert">Inventory couldn’t load.</Notice></div></PageContainer>;
+  if (!data) {
+    const retry = new URLSearchParams();
+    if (typeof params.status === 'string') retry.set('status', params.status);
+    if (typeof params.q === 'string') retry.set('q', params.q);
+    return (
+      <PageContainer title="Inventory" header={<PageHeader title="Inventory" tone="alert" actions={actions} />} breadcrumbs={breadcrumbs}>
+        <div className="px-4 pb-8 md:px-6">
+          <Notice tone="alert">Inventory couldn’t load. <a className="underline" href={`/dashboard/platform/inventory?${retry}`}>Retry</a></Notice>
+        </div>
+      </PageContainer>
+    );
+  }
   const href = (value: string) => `?${new URLSearchParams({ ...(value ? { status: value } : {}), ...(data.search ? { q: data.search } : {}) }).toString()}`;
   const value = data.products.filter((product) => product.status === 'active').reduce((sum, product) => sum + product.onHand * product.cost, 0);
   const low = !data.status && !data.search ? data.products.filter((product) => product.low).sort((a, b) => a.onHand - b.onHand || b.soldLast30 - a.soldLast30) : [];

@@ -31,15 +31,16 @@ export function ReceiveDeliveryButton({ productId, productName, suppliers, cost,
 }
 
 /** Receive a delivery from one supplier: pick the product, the supplier is fixed. */
-export function ReceiveFromSupplierButton({ supplier, products }: { supplier: { id: string; name: string }; products: Array<{ id: string; name: string; cost: number; onHand: number; low: boolean }> }) {
+export function ReceiveFromSupplierButton({ supplier, products }: { supplier: { id: string; name: string }; products: Array<{ id: string; name: string; sku: string | null; cost: number; onHand: number; low: boolean }> }) {
   const [productId, setProductId] = useState(products.find((product) => product.low)?.id || products[0]?.id || '');
   const product = products.find((item) => item.id === productId);
   if (!products.length) return null;
   return (
     <DrawerForm trigger="Receive delivery" title={`Delivery from ${supplier.name}`} action={(form) => receiveDeliveryAction(String(form.get('productId') || productId), form)} submitLabel="Add to stock">
       <Field id="lot-product" label="Product" wide>
-        <select id="lot-product" name="productId" value={productId} onChange={(event) => setProductId(event.target.value)} className={selectClass}>
-          {products.map((item) => <option key={item.id} value={item.id}>{item.name} · {item.onHand} on hand{item.low ? ' · low' : ''}</option>)}
+        <select id="lot-product" name="productId" required value={product?.id || ''} onChange={(event) => setProductId(event.target.value)} className={selectClass}>
+          {!product && <option value="" disabled>Product unavailable · choose another</option>}
+          {products.map((item) => <option key={item.id} value={item.id}>{item.name} · {item.sku || 'No SKU'} · {item.onHand} on hand{item.low ? ' · low' : ''}</option>)}
         </select>
       </Field>
       <DeliveryFields key={productId} cost={product?.cost || 0} suppliers={[]} supplierId={supplier.id} />

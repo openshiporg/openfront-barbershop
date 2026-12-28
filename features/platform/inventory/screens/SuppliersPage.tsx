@@ -15,13 +15,14 @@ const STATUS: Record<string, string> = { active: 'In use', paused: 'Paused', arc
 
 export default async function SuppliersPage() {
   const [data, stock] = await Promise.all([getSuppliersAction(), getStockAction({})]);
-  const receivable = (stock?.products || []).filter((product) => product.inventoryTracked && product.status !== 'archived').map((product) => ({ id: product.id, name: product.name, cost: product.cost, onHand: product.onHand, low: product.low }));
+  const receivable = (stock?.products || []).filter((product) => product.inventoryTracked && product.status !== 'archived').map((product) => ({ id: product.id, name: product.name, sku: product.sku, cost: product.cost, onHand: product.onHand, low: product.low }));
   const active = data?.suppliers.filter((supplier) => supplier.status === 'active').length ?? 0;
-  const header = <PageHeader title="Suppliers" meta={data ? `${active} in use${stock?.counts.low ? ` · ${stock.counts.low} products to reorder` : ''}` : undefined} actions={<div className="flex flex-wrap items-center gap-1.5"><PillLink href="/dashboard/platform/inventory">Inventory</PillLink>{data ? <NewSupplierButton /> : null}</div>} />;
+  const header = <PageHeader title="Suppliers" meta={data?.suppliers.length ? `${active} in use${stock?.counts.low ? ` · ${stock.counts.low} products to reorder` : ''}` : undefined} actions={<div className="flex flex-wrap items-center gap-1.5"><PillLink href="/dashboard/platform/inventory">Inventory</PillLink>{data ? <NewSupplierButton /> : null}</div>} />;
   return (
     <PageContainer title="Suppliers" header={header} breadcrumbs={breadcrumbs}>
       <div className="px-4 pb-24 md:px-6">
-        {!data ? <Notice tone="alert">Select an active shop first.</Notice> : !data.suppliers.length ? <Empty>No suppliers yet.</Empty> : (
+        {data && !stock && <Notice tone="alert">Products could not be loaded. <a className="underline" href="/dashboard/platform/inventory/suppliers">Retry</a></Notice>}
+        {!data ? <Notice tone="alert">Select an active shop first.</Notice> : !data.suppliers.length ? <Empty>No suppliers to display. {stock && <a className="underline" href="/dashboard/platform/inventory/suppliers">Retry</a>}</Empty> : (
           <DataTable label="Suppliers" className="relative" head={[
             { label: 'Supplier' },
             { label: 'Contact', className: 'hidden md:table-cell' },
