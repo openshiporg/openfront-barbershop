@@ -54,7 +54,7 @@ const blockClass: Partial<Record<AppointmentStatus, string>> = {
 
 function shopDayLabel(date: string) {
   const day = new Date(`${date}T12:00:00Z`);
-  return Number.isNaN(day.getTime()) ? date : new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', weekday: 'short', month: 'short', day: 'numeric' }).format(day);
+  return Number.isNaN(day.getTime()) ? date : new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' }).format(day);
 }
 
 function shiftDate(date: string, days: number) {
@@ -62,12 +62,6 @@ function shiftDate(date: string, days: number) {
   if (Number.isNaN(day.getTime())) return date;
   day.setUTCDate(day.getUTCDate() + days);
   return day.toISOString().slice(0, 10);
-}
-
-function zoneAbbreviation(timeZone: string) {
-  try {
-    return new Intl.DateTimeFormat('en-US', { timeZone, timeZoneName: 'short' }).formatToParts(new Date()).find((part) => part.type === 'timeZoneName')?.value || timeZone;
-  } catch { return timeZone; }
 }
 
 const nextStatus: Partial<Record<AppointmentStatus, { label: string; value: ForwardAppointmentStatus }>> = {
@@ -158,7 +152,6 @@ export function BookingBoardPageClient({ data, breadcrumbs }: { data: BookingPro
   };
 
   const totalPages = Math.max(1, Math.ceil(data.matching / data.pageSize));
-  const zone = zoneAbbreviation(timeZone);
   const shopToday = shopDateKey(new Date(live.now), timeZone);
   const isToday = selectedDate === shopToday;
   const allCount = Object.values(statusCounts).reduce((sum, count) => sum + (count || 0), 0);
@@ -326,6 +319,7 @@ export function BookingBoardPageClient({ data, breadcrumbs }: { data: BookingPro
               {data.status && <input type="hidden" name="status" value={data.status} />}
               <label htmlFor="board-date" className="sr-only">Shop date</label>
               <input
+                key={selectedDate}
                 id="board-date"
                 type="date"
                 name="date"
@@ -336,7 +330,7 @@ export function BookingBoardPageClient({ data, breadcrumbs }: { data: BookingPro
             </form>
             <PillLink size="sm" href={boardHref({ date: shiftDate(selectedDate, 1), status: data.status })} className="w-9 px-0"><ChevronRight aria-hidden="true" /><span className="sr-only">Next day</span></PillLink>
           </div>
-          <h2 className="text-sm font-semibold">{isToday ? 'Today' : shopDayLabel(selectedDate)}<span className="ml-2 font-normal text-muted-foreground">{isToday ? shopDayLabel(selectedDate) : ''} · times in {zone}</span></h2>
+          <h2 className="text-sm font-semibold">{isToday ? 'Today' : shopDayLabel(selectedDate)}<span className="ml-2 font-normal text-muted-foreground">{isToday ? shopDayLabel(selectedDate) : ''} · times in {timeZone}</span></h2>
           {!isToday && <PillLink size="sm" variant="flat" href={boardHref({ date: shopToday, status: data.status })}>Today</PillLink>}
         </div>
 
@@ -382,7 +376,7 @@ export function BookingBoardPageClient({ data, breadcrumbs }: { data: BookingPro
                         const following = lane.items.slice(index + 1).map((item) => shopMinute(item.startsAt as string, timeZone)).find((minute) => minute >= start + duration);
                         const room = Math.max(duration, (following ?? dayEnd) - start);
                         const initials = name.split(/\s+/).map((part) => part[0]).join('').slice(0, 3).toUpperCase();
-                        const summary = `${formatTime(appointment.startsAt, timeZone)}, ${name}, ${serviceLabel(appointment)}, ${appointmentStatusLabels[status] || statusLabel(status)}`;
+                        const summary = `${formatTime(appointment.startsAt, timeZone)}, ${name}, ${lane.label}${lane.chair ? ` · Chair ${lane.chair}` : ''}, ${serviceLabel(appointment)}, ${appointmentStatusLabels[status] || statusLabel(status)}`;
                         return (
                           <a
                             key={appointment.id}
@@ -438,6 +432,9 @@ export function BookingBoardPageClient({ data, breadcrumbs }: { data: BookingPro
                   <tr className="max-md:block">
                     <td colSpan={7} className="px-3 py-6 text-sm text-muted-foreground max-md:block">
                       <span className="mr-3">{data.matching > 0 ? 'On another page.' : data.status ? `No ${appointmentStatusLabels[data.status].toLowerCase()} appointments this day.` : 'No appointments this day.'}</span>
+                      {data.matching > 0 && data.page > 1 && (
+                        <PillLink size="sm" href={boardHref({ date: selectedDate, status: data.status })}>First page</PillLink>
+                      )}
                       {!data.status && !showBooking && <Pill size="sm" onClick={() => setShowBooking(true)}><Plus />New appointment</Pill>}
                     </td>
                   </tr>
