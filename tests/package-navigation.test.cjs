@@ -187,10 +187,10 @@ test('explicit replacement of an unavailable service cannot revive Saved', async
   assert.doesNotMatch(text(replaced), /Saved/);
 });
 
-for (const field of ['name', 'description']) {
-  test('membership plan ' + field + ' edits invalidate only the earlier confirmation', async () => {
+for (const [kind, field] of ['plan', 'service', 'product'].flatMap(kind => ['name', 'description'].map(field => [kind, field]))) {
+  test(kind + ' ' + field + ' edits invalidate only the earlier confirmation', async () => {
     for (const pending of [true, false]) {
-      const editor = feedbackEditor('plan');
+      const editor = feedbackEditor(kind);
       const edit = () => nodes(editor.render()).find(n => n.props.name === field).props.onChange?.({ target: { value: 'Later' } });
       editor.submit();
       if (pending) edit();
