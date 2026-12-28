@@ -152,7 +152,10 @@ export function StoreSettingsPageClient({ initialData, initialError, shopChoices
       <div className="max-w-2xl space-y-6 px-4 py-6 md:px-6">
         <PageHeader title="Store settings" tone="alert" />
         {shopSelector}
-        <Notice tone="alert">{initialError || 'Select an active shop to edit its settings.'}</Notice>
+        <Notice tone="alert">
+          {initialError || 'Select an active shop to edit its settings.'}
+          {initialError && <> <a className="underline" href="">Retry</a></>}
+        </Notice>
       </div>
     );
   }
@@ -493,7 +496,7 @@ export function StoreSettingsPageClient({ initialData, initialError, shopChoices
           </div>
 
           <div aria-live="polite" role="status" className="text-xs text-muted-foreground">
-            <StatusDot tone={dirty ? 'wait' : 'live'} />{isLoading ? 'Saving…' : status || (dirty ? 'Unsaved changes' : 'All changes saved')}
+            <StatusDot tone={dirty ? 'wait' : 'live'} />{isLoading ? 'Saving…' : dirty ? 'Unsaved changes' : status || 'All changes saved'}
           </div>
           {error && <Notice tone="alert">{error}</Notice>}
           <Pill type="submit" variant="primary" className="hidden w-full md:inline-flex" disabled={isLoading}>
