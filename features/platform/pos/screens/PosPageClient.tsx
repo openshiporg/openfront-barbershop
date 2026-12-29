@@ -97,6 +97,13 @@ function ticketTone(appointment: PosAppointment, earlierDay: boolean): Tone {
   return appointment.status === 'in_chair' ? 'live' : appointment.status === 'checked_in' ? 'wait' : 'off';
 }
 
+function directoryEmptyText({ total, page, pageSize }: Paging, empty: string) {
+  if (total === 0) return empty;
+  return (page - 1) * pageSize >= total
+    ? 'This page is outside the results.'
+    : 'Results are unavailable on this page.';
+}
+
 function Pager({ paging, label, href }: { paging: Paging; label: string; href: (page: number) => string }) {
   if (paging.total <= paging.pageSize) return null;
   const pages = Math.ceil(paging.total / paging.pageSize);
@@ -164,7 +171,7 @@ export function PosPageClient({ data, query, canAddProducts = false }: { data: P
                   </li>
                 );
               })}
-              {!appointments.length && <li className="px-3 py-6 text-sm text-muted-foreground">{data.tickets.search ? `No open tickets match “${data.tickets.search}”.` : 'No checked-in or in-chair visits.'} <Link className="font-medium text-foreground underline underline-offset-4" href="/dashboard/platform/booking">Booking board</Link></li>}
+              {!appointments.length && <li className="px-3 py-6 text-sm text-muted-foreground">{directoryEmptyText(data.tickets, data.tickets.search ? `No open tickets match “${data.tickets.search}”.` : 'No checked-in or in-chair visits.')} <Link className="font-medium text-foreground underline underline-offset-4" href="/dashboard/platform/booking">Booking board</Link></li>}
             </ul>
           </div>
           <Pager paging={data.tickets} label="Ticket pages" href={(page) => hrefWith(query, { tickets: page, appointment: null })} />
@@ -453,7 +460,7 @@ function RetailReturns({ data, query }: { data: PosProjectionData; query: PosQue
               : <Track className="mt-2"><Pill size="sm" aria-expanded={false} onClick={() => setOpenId(line.id)}>Return</Pill></Track>)}
           </div>
         ))}
-        {!data.productLines.length && <Empty>{data.sales.search ? `No sales match “${data.sales.search}”.` : 'No retail sales recorded.'}</Empty>}
+        {!data.productLines.length && <Empty>{directoryEmptyText(data.sales, data.sales.search ? `No sales match “${data.sales.search}”.` : 'No retail sales recorded.')}</Empty>}
       </div>
       <Pager paging={data.sales} label="Sale pages" href={(page) => hrefWith(query, { sales: page })} />
     </div>
@@ -542,7 +549,7 @@ function Receipts({ data, query }: { data: PosProjectionData; query: PosQuery })
             {openId === receipt.id && <ReceiptDetail receipt={receipt} timeZone={data.timeZone} />}
           </div>
         ))}
-        {!data.receipts.length && <Empty>{data.receiptPaging.receiptId ? 'No receipt with that number in this shop.' : 'No appointment receipts yet.'}</Empty>}
+        {!data.receipts.length && <Empty>{directoryEmptyText(data.receiptPaging, data.receiptPaging.receiptId ? 'No receipt with that number in this shop.' : 'No appointment receipts yet.')}</Empty>}
       </div>
       <Pager paging={data.receiptPaging} label="Receipt pages" href={(page) => hrefWith(query, { receipts: page })} />
     </div>
