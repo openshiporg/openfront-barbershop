@@ -82,6 +82,54 @@ test('temporary read failures retry the current address, not an empty or forbidd
   assert.match(blocked, /do not have access/);
   assert.doesNotMatch(blocked, /Retry/);
 });
+test('a count without page rows is not a confirmed empty search, even beside a pinned profile', async () => {
+  for (const q of ['', 'Alex']) {
+    for (const customer of ['', 'b']) {
+      const result = response(customer ? [customer] : [], customer || null);
+      Object.assign(result.data, { page: 2, total: 26 });
+      const html = await directory({ page: '2', q, customer }, result);
+      assert.match(html, /Customer list unavailable/);
+      assert.doesNotMatch(html, /26–25|No customers|Add a customer/);
+      assert.match(html, /Previous/);
+      if (customer) assert.match(html, /<output>b<[/]output>/);
+    }
+  }
+});
+
+test('a shrinking count cannot hide rows or understate their range', async () => {
+  for (const total of [0, 1]) {
+    const result = response(['b', 'a', 'c'], 'b');
+    result.data.total = total;
+    const html = await directory({ customer: 'b' }, result);
+    assert.match(html, /customer-directory-heading" class="[^"]*">Customers<span[^>]*>—/);
+    assert.doesNotMatch(html, /No other customers|Customer list unavailable/);
+    assert.match(html, /c@example.invalid/);
+  }
+});
+
+test('a matching row on a later page outweighs a smaller count and keeps filtered Previous', async () => {
+  for (const [page, total] of [[2, 0], [2, 25], [3, 25], [3, 50], [3, 51]]) {
+    for (const customer of ['', 'pin']) {
+      const result = response(customer ? ['pin', 'a', 'b'] : ['a', 'b'], customer || null);
+      Object.assign(result.data, { page, total });
+      const html = await directory({ q: 'A+B', plans: 'X & Y', page: String(page), customer }, result);
+      assert.match(html, /a@example.invalid/);
+      assert.doesNotMatch(html, /no longer available|No customers match|Back to matches|Customer list unavailable|\d+ \/ \d+/);
+      const previous = route + '?q=A%2BB&amp;plans=X+%26+Y' + (page === 3 ? '&amp;page=2' : '');
+      assert.ok(html.includes('href="' + previous + '"'));
+      assert.match(html, /Previous/);
+    }
+  }
+});
+
+test('a pinned profile alone does not keep an out-of-range page open', async () => {
+  const result = response(['pin'], 'pin');
+  Object.assign(result.data, { page: 2, total: 25 });
+  const html = await directory({ q: 'Lee', page: '2', customer: 'pin' }, result);
+  assert.match(html, /Back to matches/);
+  assert.doesNotMatch(html, /Previous/);
+});
+
 function show(page, total, search = 'A+B & C', planSearch = '', requestedCustomerId = null) {
   const offset = (page - 1) * 25;
   const customers = Array.from({ length: Math.min(25, Math.max(0, total - offset)) },
