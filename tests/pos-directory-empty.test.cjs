@@ -49,10 +49,22 @@ for (const [field, zero, filtered] of [
 ]) {
   for (const filter of ['', 'Lee']) {
     const name = field + (filter ? ' filtered' : ' unfiltered');
+    if (!(field === 'receiptPaging' && filter)) {
+      test(name + ': page three uses the full offset, not one page', () => {
+        const stale = directory(field, 3, 50, filter);
+        const missing = directory(field, 3, 51, filter);
+        assert.ok(stale.includes('This page is outside the results. Last page: 2.'));
+        assert.ok(directory(field, 9, 51, filter).includes('Last page: 3.'));
+        assert.ok(!missing.includes('Last page:'));
+        assert.ok(!stale.includes('Results are unavailable on this page.'));
+        assert.ok(missing.includes('Results are unavailable on this page.'));
+        assert.ok(!missing.includes('This page is outside the results.'));
+      });
+    }
     test(name + ': stale page is not an empty directory', () => {
       const exact = field === 'receiptPaging' && filter;
       const text = directory(field, 2, exact ? 1 : 25, filter);
-      assert.ok(text.includes('This page is outside the results.'));
+      assert.ok(text.includes('This page is outside the results. Last page: 1.'));
       assert.ok(!text.includes(filter ? filtered : zero));
     });
     test(name + ': positive count but missing rows on a valid page', () => {
@@ -62,7 +74,9 @@ for (const [field, zero, filtered] of [
       assert.ok(!text.includes(filter ? filtered : zero));
     });
     test(name + ': zero retains its own message', () => {
-      assert.ok(directory(field, 2, 0, filter).includes(filter ? filtered : zero));
+      const text = directory(field, 2, 0, filter);
+      assert.ok(text.includes(filter ? filtered : zero));
+      assert.ok(!text.includes('Last page:'));
     });
   }
 }

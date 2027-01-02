@@ -100,7 +100,7 @@ function ticketTone(appointment: PosAppointment, earlierDay: boolean): Tone {
 function directoryEmptyText({ total, page, pageSize }: Paging, empty: string) {
   if (total === 0) return empty;
   return (page - 1) * pageSize >= total
-    ? 'This page is outside the results.'
+    ? `This page is outside the results. Last page: ${Math.ceil(total / pageSize)}.`
     : 'Results are unavailable on this page.';
 }
 
